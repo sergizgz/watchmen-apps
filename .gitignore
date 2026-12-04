@@ -1,0 +1,12 @@
+# Python client
+cliente-python/.venv/
+cliente-python/venv/
+cliente-python/__pycache__/
+cliente-python/build/
+cliente-python/dist/
+cliente-python/*.spec
+cliente-python/*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
