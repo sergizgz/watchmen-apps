@@ -5,6 +5,7 @@ interfaz ni el icono de la bandeja."""
 from __future__ import annotations
 
 import base64
+import logging
 import threading
 from typing import Callable
 
@@ -45,8 +46,9 @@ class MonitorExamen:
                     self._ejecutar_ciclo()
                 except Exception:
                     # Un fallo puntual (red, captura, etc.) no debe tirar el
-                    # hilo: se reintenta en el siguiente ciclo.
-                    pass
+                    # hilo: se reintenta en el siguiente ciclo. Se registra
+                    # igualmente para poder diagnosticarlo despues.
+                    logging.exception("Fallo en un ciclo de monitorizacion")
                 self._detener.wait(INTERVALO_SEGUNDOS)
 
     def _ejecutar_ciclo(self) -> None:

@@ -8,6 +8,7 @@ avisar y salir.
 
 from __future__ import annotations
 
+import logging
 import os
 import socket
 import threading
@@ -15,14 +16,23 @@ import tkinter.messagebox as messagebox
 
 from watchmen.api_client import ErrorAPI, iniciar_sesion, validar_examen
 from watchmen.config import API_BASE_URL
+from watchmen.diagnostico import configurar as configurar_diagnostico, hilo_con_registro
 from watchmen.monitor import MonitorExamen
 from watchmen.tray import IconoBandeja
 from watchmen.ui import PantallaInicio
 
 
 def main() -> None:
-    ventana = PantallaInicio(on_comenzar=lambda nombre, codigo: _manejar_comenzar(ventana, nombre, codigo))
-    ventana.mainloop()
+    ruta_log = configurar_diagnostico()
+    logging.info("Watchmen iniciado (API_BASE_URL=%s)", API_BASE_URL)
+    try:
+        ventana = PantallaInicio(on_comenzar=lambda nombre, codigo: _manejar_comenzar(ventana, nombre, codigo))
+        ventana.mainloop()
+    except Exception:
+        logging.exception("Fallo no controlado en el hilo principal")
+        raise
+    finally:
+        logging.info("Watchmen terminado. Log en: %s", ruta_log)
 
 
 def _manejar_comenzar(ventana: PantallaInicio, nombre: str, codigo: str) -> None:
@@ -36,7 +46,7 @@ def _manejar_comenzar(ventana: PantallaInicio, nombre: str, codigo: str) -> None
 
         ventana.after(0, lambda: _iniciar_monitorizacion(ventana, sesion_id))
 
-    threading.Thread(target=trabajo, daemon=True).start()
+    threading.Thread(target=hilo_con_registro(trabajo), daemon=True).start()
 
 
 def _iniciar_monitorizacion(ventana: PantallaInicio, sesion_id: str) -> None:
@@ -49,7 +59,8 @@ def _iniciar_monitorizacion(ventana: PantallaInicio, sesion_id: str) -> None:
     monitor.iniciar()
 
     icono = IconoBandeja(on_salir=lambda icon, item: _salir(monitor, icono))
-    threading.Thread(target=icono.mostrar, daemon=True).start()
+    logging.info("Arrancando icono de bandeja")
+    threading.Thread(target=hilo_con_registro(icono.mostrar), daemon=True).start()
 
 
 def _avisar_fin_y_salir(icono: IconoBandeja) -> None:
