@@ -10,6 +10,9 @@ probar en macOS/Linux.
 
 ## Desarrollo
 
+Mas facil: doble clic en `watchmen.bat` (abre un menu para probar en vivo o
+generar el .exe, sin escribir comandos). Lo de abajo es lo mismo a mano.
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
@@ -46,6 +49,7 @@ formas".
 
 ## Estructura
 
+- `watchmen.ps1` / `watchmen.bat` - menu para probar en vivo o generar el .exe.
 - `main.py` - orquesta el flujo completo.
 - `watchmen/config.py` - URL de la API, intervalo, navegadores soportados.
 - `watchmen/ui.py` - pantalla inicial (aviso + nombre + codigo).

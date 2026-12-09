@@ -1,4 +1,9 @@
 # Watchmen - cliente del alumno
+#
+# MAS FACIL: haz doble clic en watchmen.bat (misma carpeta). Abre un menu
+# para "Probar en vivo" o "Generar el .exe" sin escribir nada. Lo de abajo
+# son los mismos comandos a mano, por si el script falla o prefieres verlos.
+#
 # Comandos para copiar y pegar en PowerShell, dentro de la carpeta cliente-python.
 # Pégalos uno a uno (o todo el bloque de golpe, PowerShell ignora las líneas con #).
 #
