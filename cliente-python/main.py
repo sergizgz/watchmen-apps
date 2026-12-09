@@ -1,0 +1,68 @@
+"""Punto de entrada del cliente Watchmen.
+
+Flujo: pantalla de inicio -> validar examen + iniciar sesion contra la API
+-> ocultar ventana y pasar a segundo plano (icono de bandeja + hilo de
+monitorizacion) -> al finalizar el examen (o si el profesor lo cierra),
+avisar y salir.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import threading
+import tkinter.messagebox as messagebox
+
+from watchmen.api_client import ErrorAPI, iniciar_sesion, validar_examen
+from watchmen.config import API_BASE_URL
+from watchmen.monitor import MonitorExamen
+from watchmen.tray import IconoBandeja
+from watchmen.ui import PantallaInicio
+
+
+def main() -> None:
+    ventana = PantallaInicio(on_comenzar=lambda nombre, codigo: _manejar_comenzar(ventana, nombre, codigo))
+    ventana.mainloop()
+
+
+def _manejar_comenzar(ventana: PantallaInicio, nombre: str, codigo: str) -> None:
+    def trabajo() -> None:
+        try:
+            examen_id = validar_examen(API_BASE_URL, codigo)
+            sesion_id = iniciar_sesion(API_BASE_URL, examen_id, nombre, socket.gethostname())
+        except ErrorAPI as error:
+            ventana.after(0, lambda: ventana.mostrar_error(str(error)))
+            return
+
+        ventana.after(0, lambda: _iniciar_monitorizacion(ventana, sesion_id))
+
+    threading.Thread(target=trabajo, daemon=True).start()
+
+
+def _iniciar_monitorizacion(ventana: PantallaInicio, sesion_id: str) -> None:
+    ventana.withdraw()  # la ventana sigue viva (hace falta su mainloop), solo se oculta
+
+    def al_finalizar() -> None:
+        ventana.after(0, lambda: _avisar_fin_y_salir(icono))
+
+    monitor = MonitorExamen(API_BASE_URL, sesion_id, on_finalizado=al_finalizar)
+    monitor.iniciar()
+
+    icono = IconoBandeja(on_salir=lambda icon, item: _salir(monitor, icono))
+    threading.Thread(target=icono.mostrar, daemon=True).start()
+
+
+def _avisar_fin_y_salir(icono: IconoBandeja) -> None:
+    messagebox.showinfo("Watchmen", "El examen ha finalizado. El programa se va a cerrar.")
+    icono.detener()
+    os._exit(0)
+
+
+def _salir(monitor: MonitorExamen, icono: IconoBandeja) -> None:
+    monitor.detener()
+    icono.detener()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()
