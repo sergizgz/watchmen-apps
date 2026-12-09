@@ -16,8 +16,8 @@ MUESTRAS_POR_LOTE = 6
 
 NAVEGADORES_SOPORTADOS = {"chrome.exe", "msedge.exe", "firefox.exe"}
 
-ANCHO_MAXIMO_CAPTURA = 1920
-CALIDAD_JPEG = 50
+ANCHO_MAXIMO_CAPTURA = 1280
+CALIDAD_JPEG = 35
 
 TEXTO_AVISO = (
     "Este examen esta supervisado. Mientras este programa se ejecute se "
