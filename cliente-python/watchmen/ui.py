@@ -27,7 +27,7 @@ class PantallaInicio(ctk.CTk):
         self.on_comenzar = on_comenzar
 
         self.title("Watchmen - by Sergio Viver")
-        self.geometry("440x560")
+        self.geometry("440x650")
         self.resizable(False, False)
         self.configure(fg_color=FONDO)
         try:
