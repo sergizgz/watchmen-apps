@@ -101,10 +101,12 @@ class PantallaInicio(ctk.CTk):
             self,
             text="Comenzar examen",
             command=self._comenzar,
-            height=40,
+            width=220,
+            height=44,
+            corner_radius=12,
             font=ctk.CTkFont(size=14, weight="bold"),
         )
-        self.boton.pack(padx=32, pady=18, fill="x")
+        self.boton.pack(pady=18)
         self._estilo_boton(activo=False)
 
     def _estilo_boton(self, activo: bool) -> None:
