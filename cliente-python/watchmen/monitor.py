@@ -8,6 +8,8 @@ import base64
 import threading
 from typing import Callable
 
+import uiautomation as auto
+
 from watchmen.api_client import enviar_registro, ErrorAPI
 from watchmen.captura import (
     capturar_pantalla_jpeg,
@@ -35,14 +37,17 @@ class MonitorExamen:
         self._detener.set()
 
     def _bucle(self) -> None:
-        while not self._detener.is_set():
-            try:
-                self._ejecutar_ciclo()
-            except Exception:
-                # Un fallo puntual (red, captura, etc.) no debe tirar el
-                # hilo: se reintenta en el siguiente ciclo.
-                pass
-            self._detener.wait(INTERVALO_SEGUNDOS)
+        # uiautomation usa COM: cada hilo que lo use debe inicializarlo (el
+        # hilo principal de tkinter ya lo hace implicitamente, este no).
+        with auto.UIAutomationInitializerInThread():
+            while not self._detener.is_set():
+                try:
+                    self._ejecutar_ciclo()
+                except Exception:
+                    # Un fallo puntual (red, captura, etc.) no debe tirar el
+                    # hilo: se reintenta en el siguiente ciclo.
+                    pass
+                self._detener.wait(INTERVALO_SEGUNDOS)
 
     def _ejecutar_ciclo(self) -> None:
         url_activa = obtener_url_navegador_activo()

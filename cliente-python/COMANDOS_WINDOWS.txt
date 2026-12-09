@@ -1,0 +1,24 @@
+# Watchmen - cliente del alumno
+# Comandos para copiar y pegar en PowerShell, dentro de la carpeta cliente-python.
+# Pégalos uno a uno (o todo el bloque de golpe, PowerShell ignora las líneas con #).
+
+# 1. Solo la primera vez, si al activar el entorno da error de "scripts deshabilitados":
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+
+# 2. Crear el entorno virtual (solo la primera vez en este PC/carpeta)
+python -m venv .venv
+
+# 3. Activar el entorno virtual (cada vez que abras una ventana nueva de PowerShell)
+.venv\Scripts\activate
+
+# 4. Instalar las dependencias (solo hace falta una vez, salvo que borres .venv)
+pip install -r requirements.txt
+
+# 5. Arrancar el cliente
+python main.py
+
+# ---
+# Para generar el .exe final (una vez todo funcione bien con "python main.py"):
+pip install pyinstaller
+pyinstaller --onefile --windowed --name Watchmen --collect-all customtkinter main.py
+# El resultado queda en la carpeta dist\Watchmen.exe
