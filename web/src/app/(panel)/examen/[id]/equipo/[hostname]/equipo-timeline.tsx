@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ConstructorInforme } from "@/lib/pdf-informe";
+import { cargarImagenParaPdf, ConstructorInforme } from "@/lib/pdf-informe";
 import { GaleriaCapturas } from "../../../galeria-capturas";
 
 export type EntradaEquipo = {
@@ -24,12 +24,16 @@ function formatearHora(timestamp: string) {
   });
 }
 
-function exportarPdf(datos: {
+async function exportarPdf(datos: {
   examenTitulo: string;
   hostname: string;
   nombresDistintos: string[];
   entradas: EntradaEquipo[];
 }) {
+  const imagenes = await Promise.all(
+    datos.entradas.map((e) => (e.captura_url ? cargarImagenParaPdf(e.captura_url) : null)),
+  );
+
   const informe = new ConstructorInforme();
   informe.titulo("Informe Watchmen · Equipo");
 
@@ -40,7 +44,7 @@ function exportarPdf(datos: {
 
   informe.subtitulo("Linea de tiempo combinada");
   let nombreAnterior: string | null = null;
-  for (const entrada of datos.entradas) {
+  datos.entradas.forEach((entrada, indice) => {
     const cambioDeNombre = entrada.nombre_alumno !== nombreAnterior;
     nombreAnterior = entrada.nombre_alumno;
     informe.entradaTimeline({
@@ -49,8 +53,9 @@ function exportarPdf(datos: {
       apps: entrada.apps_abiertas,
       hayAlerta: entrada.alertas.length > 0,
       cabecera: cambioDeNombre ? `Conectado como "${entrada.nombre_alumno}"` : undefined,
+      imagen: imagenes[indice],
     });
-  }
+  });
 
   informe.piePagina(new Date().toLocaleString("es-ES"));
   informe.guardar(`watchmen-equipo-${datos.hostname.replace(/\s+/g, "_")}.pdf`);
@@ -69,8 +74,18 @@ export function EquipoTimeline({
 }) {
   const [entradaAmpliada, setEntradaAmpliada] = useState<EntradaEquipo | null>(null);
   const [expandidas, setExpandidas] = useState<Set<number>>(new Set());
+  const [generandoPdf, setGenerandoPdf] = useState(false);
 
   const alertasTotales = Array.from(new Set(entradas.flatMap((e) => e.alertas)));
+
+  async function manejarExportar() {
+    setGenerandoPdf(true);
+    try {
+      await exportarPdf({ examenTitulo, hostname, nombresDistintos, entradas });
+    } finally {
+      setGenerandoPdf(false);
+    }
+  }
 
   return (
     <div>
@@ -86,10 +101,11 @@ export function EquipoTimeline({
             <GaleriaCapturas entradas={entradas} />
             <button
               type="button"
-              onClick={() => exportarPdf({ examenTitulo, hostname, nombresDistintos, entradas })}
-              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
+              onClick={manejarExportar}
+              disabled={generandoPdf}
+              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent disabled:opacity-50"
             >
-              Exportar PDF
+              {generandoPdf ? "Generando…" : "Exportar PDF"}
             </button>
           </div>
         </div>

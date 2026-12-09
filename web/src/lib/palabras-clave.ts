@@ -1,6 +1,11 @@
 /** Lista fija de palabras clave "sospechosas", igual para todos los
  * examenes de todos los profesores. Cada profesor puede ampliarla con las
- * suyas desde Ajustes (tabla palabras_clave_personalizadas). */
+ * suyas desde Ajustes (tabla palabras_clave_personalizadas).
+ *
+ * "udm=50" es el parametro (no documentado oficialmente por Google, puede
+ * cambiar) que activa el "Modo IA" dentro de una busqueda normal de
+ * google.com: no hay ninguna palabra en la URL que lo delate, asi que es la
+ * unica senal textual disponible para detectarlo. */
 export const PALABRAS_CLAVE_FIJAS = [
   "chatgpt",
   "gemini",
@@ -8,6 +13,7 @@ export const PALABRAS_CLAVE_FIJAS = [
   "copilot",
   "perplexity",
   "bing chat",
+  "udm=50",
   "whatsapp",
   "telegram",
   "messenger",

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "purgar-examenes-caducados": {
+      "schedule": "0 3 * * *",
+      "path": "/api/cron/purgar-examenes-caducados",
+      "requestMethod": "GET"
+    }
+  }
+}

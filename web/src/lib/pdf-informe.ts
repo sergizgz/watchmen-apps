@@ -4,6 +4,37 @@ const MARGEN = 14;
 const ANCHO_PAGINA = 210;
 const ALTO_UTIL = 282;
 const ANCHO_UTIL = ANCHO_PAGINA - MARGEN * 2;
+const ANCHO_IMAGEN_MM = 70;
+
+export type ImagenCargada = { dataUrl: string; ancho: number; alto: number };
+
+/** Descarga una captura (su URL firmada) y la deja lista para jsPDF: en
+ * base64 (addImage no acepta una URL remota) y con sus dimensiones reales,
+ * para poder escalarla manteniendo la proporcion. Si falla (red, URL
+ * caducada...) devuelve null y ese hueco simplemente se queda sin imagen en
+ * el PDF, no bloquea el resto de la exportacion. */
+export async function cargarImagenParaPdf(url: string): Promise<ImagenCargada | null> {
+  try {
+    const respuesta = await fetch(url);
+    if (!respuesta.ok) return null;
+    const blob = await respuesta.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => resolve(lector.result as string);
+      lector.onerror = () => reject(lector.error);
+      lector.readAsDataURL(blob);
+    });
+    const { ancho, alto } = await new Promise<{ ancho: number; alto: number }>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ ancho: img.naturalWidth, alto: img.naturalHeight });
+      img.onerror = () => reject(new Error("No se pudo leer la imagen"));
+      img.src = dataUrl;
+    });
+    return { dataUrl, ancho, alto };
+  } catch {
+    return null;
+  }
+}
 
 type Color = [number, number, number];
 
@@ -101,6 +132,7 @@ export class ConstructorInforme {
     apps: string[];
     hayAlerta: boolean;
     cabecera?: string;
+    imagen?: ImagenCargada | null;
   }) {
     this.saltoDePaginaSiHaceFalta(10);
     if (datos.cabecera) {
@@ -122,6 +154,14 @@ export class ConstructorInforme {
       this.parrafo(`Apps: ${datos.apps.join(", ")}`, { x: MARGEN + 4, tamano: 8.5, color: COLOR_TEXTO_SUAVE });
     }
     this.y += 2.5;
+
+    if (datos.imagen) {
+      const altoMm = ANCHO_IMAGEN_MM * (datos.imagen.alto / datos.imagen.ancho);
+      this.saltoDePaginaSiHaceFalta(altoMm + 3);
+      const formato = datos.imagen.dataUrl.startsWith("data:image/png") ? "PNG" : "JPEG";
+      this.doc.addImage(datos.imagen.dataUrl, formato, MARGEN + 4, this.y, ANCHO_IMAGEN_MM, altoMm);
+      this.y += altoMm + 3;
+    }
   }
 
   espacio(mm = 4) {

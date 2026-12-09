@@ -119,9 +119,11 @@ def _iniciar_monitorizacion(
         permite_sin_conexion,
         on_finalizado=al_finalizar,
     )
-    monitor.iniciar()
 
     icono = IconoBandeja(on_salir=lambda icon, item: _pedir_salir(ventana, monitor, icono, sesion_id))
+    monitor.on_estado = icono.actualizar_estado
+    monitor.iniciar()
+
     logging.info("Arrancando icono de bandeja")
     threading.Thread(target=hilo_con_registro(icono.mostrar), daemon=True).start()
 

@@ -12,6 +12,7 @@ import { CopyCodeButton } from "./copy-code-button";
 import { ConfirmSubmitButton } from "../confirm-submit-button";
 import { IntervaloCapturaSelect } from "./intervalo-captura-select";
 import { PermiteSinConexionToggle } from "./permite-sin-conexion-toggle";
+import { DIAS_VIDA_UTIL_EXAMEN, MAXIMO_EXAMENES_ACTIVOS } from "@/lib/examen-limites";
 
 // Cuota gratuita de Supabase Storage. El bucket "capturas" es compartido por
 // todos los profesores del centro, asi que este aviso no es solo "mis datos",
@@ -24,7 +25,25 @@ function formatearBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
-export default async function DashboardPage() {
+function textoCaducidad(createdAt: string): { texto: string; urgente: boolean } {
+  const vencePor = new Date(createdAt).getTime() + DIAS_VIDA_UTIL_EXAMEN * 24 * 60 * 60 * 1000;
+  const horasRestantes = (vencePor - Date.now()) / (1000 * 60 * 60);
+
+  if (horasRestantes <= 0) {
+    return { texto: "Caducado: se borrará en breve", urgente: true };
+  }
+  if (horasRestantes < 24) {
+    return { texto: `Caduca en ${Math.ceil(horasRestantes)}h — exporta el PDF ya`, urgente: true };
+  }
+  return { texto: `Caduca en ${Math.ceil(horasRestantes / 24)} día(s)`, urgente: horasRestantes < 48 };
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error: errorParam } = await searchParams;
   const supabase = await createClient();
   const { data: examenes } = await supabase
     .from("examenes")
@@ -37,8 +56,17 @@ export default async function DashboardPage() {
   const bytes = bytesUsados ?? 0;
   const porcentaje = Math.min(100, (bytes / LIMITE_STORAGE_BYTES) * 100);
 
+  const numExamenesActivos = (examenes ?? []).filter((e) => e.activo).length;
+  const limiteAlcanzado = numExamenesActivos >= MAXIMO_EXAMENES_ACTIVOS;
+
   return (
     <div className="space-y-8">
+      {errorParam === "limite_examenes" && (
+        <div className="rounded-md bg-blood-strong/15 p-3 text-sm text-blood-strong">
+          Ya tienes {MAXIMO_EXAMENES_ACTIVOS} exámenes activos, el máximo permitido a la vez. Finaliza o
+          elimina uno para poder crear otro.
+        </div>
+      )}
       <section className="rounded-lg border border-border-subtle bg-surface p-5">
         <div className="mb-1 flex items-center justify-between text-sm">
           <span className="text-foreground-muted">
@@ -62,33 +90,44 @@ export default async function DashboardPage() {
         <h2 className="mb-3 font-display text-lg uppercase tracking-wide text-foreground">
           Crear nuevo examen
         </h2>
-        <form action={crearExamen} className="flex flex-wrap items-center gap-2">
-          <input
-            name="titulo"
-            required
-            placeholder="Título del examen (ej. Examen Redes 2º DAM)"
-            className="flex-1 rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted/60 focus:border-accent focus:outline-none"
-          />
-          <select
-            name="intervalo_captura_segundos"
-            defaultValue={60}
-            className="rounded-md border border-border-subtle bg-surface-raised px-2 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
-          >
-            <option value={30}>Foto cada 30s</option>
-            <option value={60}>Foto cada 1 min</option>
-            <option value={120}>Foto cada 2 min</option>
-          </select>
-          <label className="flex items-center gap-1.5 text-sm text-foreground-muted">
-            <input type="checkbox" name="permite_sin_conexion" className="h-3.5 w-3.5 accent-accent" />
-            Permitir sin conexión
-          </label>
-          <button
-            type="submit"
-            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
-          >
-            Crear
-          </button>
-        </form>
+        {limiteAlcanzado ? (
+          <p className="text-sm text-foreground-muted">
+            Ya tienes {MAXIMO_EXAMENES_ACTIVOS} exámenes activos (el máximo a la vez). Finaliza o elimina uno
+            para poder crear otro.
+          </p>
+        ) : (
+          <form action={crearExamen} className="flex flex-wrap items-center gap-2">
+            <input
+              name="titulo"
+              required
+              placeholder="Título del examen (ej. Examen Redes 2º DAM)"
+              className="flex-1 rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted/60 focus:border-accent focus:outline-none"
+            />
+            <select
+              name="intervalo_captura_segundos"
+              defaultValue={60}
+              className="rounded-md border border-border-subtle bg-surface-raised px-2 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
+            >
+              <option value={30}>Foto cada 30s</option>
+              <option value={60}>Foto cada 1 min</option>
+              <option value={120}>Foto cada 2 min</option>
+            </select>
+            <label className="flex items-center gap-1.5 text-sm text-foreground-muted">
+              <input type="checkbox" name="permite_sin_conexion" className="h-3.5 w-3.5 accent-accent" />
+              Permitir sin conexión
+            </label>
+            <button
+              type="submit"
+              className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
+            >
+              Crear
+            </button>
+          </form>
+        )}
+        <p className="mt-2 text-xs text-foreground-muted">
+          Cada examen se borra automáticamente a los {DIAS_VIDA_UTIL_EXAMEN} días de crearse — exporta el PDF
+          antes de que caduque.
+        </p>
       </section>
 
       <section className="space-y-4">
@@ -109,6 +148,8 @@ export default async function DashboardPage() {
             numEquipos += 1; // sin hostname (no deberia pasar): cuenta como su propio equipo
           }
 
+          const caducidad = textoCaducidad(examen.created_at);
+
           return (
             <div
               key={examen.id}
@@ -126,6 +167,14 @@ export default async function DashboardPage() {
                     }
                   >
                     {examen.activo ? "Activo" : "Finalizado"}
+                  </span>
+                  <span
+                    className={
+                      "rounded-full px-2 py-0.5 text-xs font-medium " +
+                      (caducidad.urgente ? "bg-blood-strong/15 text-blood-strong" : "bg-foreground-muted/15 text-foreground-muted")
+                    }
+                  >
+                    {caducidad.texto}
                   </span>
                 </div>
                 <p className="text-sm text-foreground-muted">

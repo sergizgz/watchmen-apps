@@ -24,6 +24,13 @@ class IconoBandeja:
             menu=pystray.Menu(pystray.MenuItem("Salir", on_salir)),
         )
 
+    def actualizar_estado(self, texto: str) -> None:
+        """Cambia el tooltip del icono (lo que se ve al pasar el raton por
+        encima en la bandeja). Seguro de llamar desde el hilo de
+        monitorizacion: pystray gestiona internamente la sincronizacion con
+        el hilo de la bandeja."""
+        self.icon.title = texto
+
     def mostrar(self) -> None:
         """Bloqueante: se debe llamar desde un hilo dedicado."""
         self.icon.run()

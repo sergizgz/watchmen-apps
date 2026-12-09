@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type EntradaConCaptura = {
   timestamp: string;
@@ -21,11 +21,31 @@ function formatearHora(timestamp: string) {
 
 /** Boton + modal: antes de exportar el PDF, permite repasar de un vistazo
  * todas las capturas de una sesion en una cuadricula, en vez de tener que
- * desplazarse por toda la linea de tiempo una a una. */
+ * desplazarse por toda la linea de tiempo una a una. Al ampliar una, se
+ * puede pasar a la siguiente/anterior con las flechas del teclado o con los
+ * botones laterales, como en cualquier visor de imagenes. */
 export function GaleriaCapturas<T extends EntradaConCaptura>({ entradas }: { entradas: T[] }) {
   const [abierta, setAbierta] = useState(false);
-  const [ampliada, setAmpliada] = useState<T | null>(null);
+  const [indiceAmpliado, setIndiceAmpliado] = useState<number | null>(null);
   const conCaptura = entradas.filter((e): e is T & { captura_url: string } => Boolean(e.captura_url));
+  const ampliada = indiceAmpliado !== null ? conCaptura[indiceAmpliado] : null;
+
+  const irASiguiente = () =>
+    setIndiceAmpliado((i) => (i === null ? null : (i + 1) % conCaptura.length));
+  const irAAnterior = () =>
+    setIndiceAmpliado((i) => (i === null ? null : (i - 1 + conCaptura.length) % conCaptura.length));
+
+  useEffect(() => {
+    if (indiceAmpliado === null) return;
+    function alPulsarTecla(evento: KeyboardEvent) {
+      if (evento.key === "ArrowRight") irASiguiente();
+      else if (evento.key === "ArrowLeft") irAAnterior();
+      else if (evento.key === "Escape") setIndiceAmpliado(null);
+    }
+    window.addEventListener("keydown", alPulsarTecla);
+    return () => window.removeEventListener("keydown", alPulsarTecla);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [indiceAmpliado, conCaptura.length]);
 
   return (
     <>
@@ -60,7 +80,7 @@ export function GaleriaCapturas<T extends EntradaConCaptura>({ entradas }: { ent
                 <button
                   key={indice}
                   type="button"
-                  onClick={() => setAmpliada(entrada)}
+                  onClick={() => setIndiceAmpliado(indice)}
                   className={`group relative overflow-hidden rounded-lg border text-left ${
                     entrada.alertas.length > 0 ? "border-blood-strong" : "border-white/20"
                   }`}
@@ -85,17 +105,52 @@ export function GaleriaCapturas<T extends EntradaConCaptura>({ entradas }: { ent
       {ampliada?.captura_url && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setAmpliada(null)}
+          onClick={() => setIndiceAmpliado(null)}
         >
-          <div className="max-w-full">
+          {conCaptura.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                irAAnterior();
+              }}
+              aria-label="Captura anterior"
+              className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-2xl text-white hover:bg-white/20 sm:left-6"
+            >
+              ‹
+            </button>
+          )}
+
+          <div className="max-w-full" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={ampliada.captura_url}
               alt="Captura ampliada"
               className="max-h-[85vh] max-w-full rounded shadow-lg"
             />
-            <p className="mt-2 text-center text-sm text-white/80">{formatearHora(ampliada.timestamp)}</p>
+            <p className="mt-2 text-center text-sm text-white/80">
+              {formatearHora(ampliada.timestamp)}
+              {conCaptura.length > 1 && (
+                <span className="ml-2 text-white/50">
+                  {(indiceAmpliado ?? 0) + 1} / {conCaptura.length}
+                </span>
+              )}
+            </p>
           </div>
+
+          {conCaptura.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                irASiguiente();
+              }}
+              aria-label="Captura siguiente"
+              className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-2xl text-white hover:bg-white/20 sm:right-6"
+            >
+              ›
+            </button>
+          )}
         </div>
       )}
     </>

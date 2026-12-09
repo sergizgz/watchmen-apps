@@ -58,6 +58,7 @@ class MonitorExamen:
         intervalo_minimo_captura_pantalla: int,
         permite_sin_conexion: bool,
         on_finalizado: Callable[[], None],
+        on_estado: Callable[[str], None] | None = None,
     ):
         self.base_url = base_url
         self.sesion_id = sesion_id
@@ -65,8 +66,10 @@ class MonitorExamen:
         self.intervalo_minimo_captura_pantalla = intervalo_minimo_captura_pantalla
         self.permite_sin_conexion = permite_sin_conexion
         self.on_finalizado = on_finalizado
+        self.on_estado = on_estado or (lambda texto: None)
         self._hash_ultima_captura: str | None = None
         self._ultima_captura_pantalla: float | None = None
+        self._ultima_red_ok = True
         self._detener = threading.Event()
         self._hilo: threading.Thread | None = None
 
@@ -122,7 +125,22 @@ class MonitorExamen:
                     # Un fallo puntual (captura, red, etc.) no debe tirar el
                     # hilo: se registra para poder diagnosticarlo despues.
                     logging.exception("Fallo en un ciclo de monitorizacion")
+                self.on_estado(self._texto_estado())
                 self._detener.wait(ESPERA_CICLO_FINALIZANDO if finalizando else INTERVALO_SEGUNDOS)
+
+    def _texto_estado(self) -> str:
+        """Texto para el tooltip del icono de bandeja: dar al alumno/profesor
+        una pista de si los datos estan llegando, sin depender de abrir el
+        panel web para saberlo."""
+        if not self._ultima_red_ok:
+            if self.permite_sin_conexion:
+                pendientes = len(cola_local.leer_pendientes())
+                return f"Watchmen · sin conexión ({pendientes} capturas pendientes)"
+            return "Watchmen · sin conexión, reintentando…"
+        if self.permite_sin_conexion and cola_local.hay_pendientes():
+            pendientes = len(cola_local.leer_pendientes())
+            return f"Watchmen · enviando pendientes ({pendientes})"
+        return "Watchmen activo · conectado"
 
     def _capturar_muestra(self) -> dict:
         url_activa = obtener_url_navegador_activo()
@@ -170,15 +188,20 @@ class MonitorExamen:
         respuesta (p.ej. si hay cola local pendiente, seguir vaciandola antes
         de detenerse del todo)."""
         try:
-            return ping_sesion(self.base_url, self.sesion_id)
+            activo = ping_sesion(self.base_url, self.sesion_id)
+            self._ultima_red_ok = True
+            return activo
         except ErrorAPI:
+            self._ultima_red_ok = False
             return True
 
     def _intentar_enviar_lote(self, lote: list[dict]) -> bool:
         """Devuelve True si el envio tuvo exito (el buffer debe vaciarse)."""
         try:
             activo = enviar_lote(self.base_url, self.sesion_id, lote)
+            self._ultima_red_ok = True
         except ErrorAPI:
+            self._ultima_red_ok = False
             return False
         if not activo:
             self.detener()
@@ -196,7 +219,9 @@ class MonitorExamen:
         trozo = pendientes[:MUESTRAS_POR_LOTE]
         try:
             enviar_lote(self.base_url, self.sesion_id, trozo)
+            self._ultima_red_ok = True
         except ErrorAPI:
+            self._ultima_red_ok = False
             return False  # seguimos sin red: se reintenta en el siguiente ciclo
         cola_local.quitar_primeras(len(trozo))
         return len(pendientes) <= len(trozo)

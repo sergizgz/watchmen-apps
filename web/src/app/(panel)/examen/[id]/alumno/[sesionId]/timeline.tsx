@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ConstructorInforme } from "@/lib/pdf-informe";
+import { cargarImagenParaPdf, ConstructorInforme } from "@/lib/pdf-informe";
 import { GaleriaCapturas } from "../../../galeria-capturas";
 
 export type EntradaTimeline = {
@@ -23,7 +23,7 @@ function formatearHora(timestamp: string) {
   });
 }
 
-function exportarPdf(datos: {
+async function exportarPdf(datos: {
   examenTitulo: string;
   nombreAlumno: string;
   hostname: string | null;
@@ -31,6 +31,12 @@ function exportarPdf(datos: {
   alertasTotales: string[];
   entradas: EntradaTimeline[];
 }) {
+  // Las capturas se descargan todas antes de maquetar el PDF: addImage de
+  // jsPDF necesita el base64 ya en mano, no una URL remota.
+  const imagenes = await Promise.all(
+    datos.entradas.map((e) => (e.captura_url ? cargarImagenParaPdf(e.captura_url) : null)),
+  );
+
   const informe = new ConstructorInforme();
   informe.titulo("Informe Watchmen");
 
@@ -51,14 +57,15 @@ function exportarPdf(datos: {
   informe.espacio(4);
 
   informe.subtitulo("Linea de tiempo");
-  for (const entrada of datos.entradas) {
+  datos.entradas.forEach((entrada, indice) => {
     informe.entradaTimeline({
       hora: formatearHora(entrada.timestamp),
       url: entrada.url_activa,
       apps: entrada.apps_abiertas,
       hayAlerta: entrada.alertas.length > 0,
+      imagen: imagenes[indice],
     });
-  }
+  });
 
   informe.piePagina(new Date().toLocaleString("es-ES"));
   informe.guardar(`watchmen-${datos.nombreAlumno.replace(/\s+/g, "_")}.pdf`);
@@ -83,6 +90,16 @@ export function Timeline({
 }) {
   const [entradaAmpliada, setEntradaAmpliada] = useState<EntradaTimeline | null>(null);
   const [expandidas, setExpandidas] = useState<Set<number>>(new Set());
+  const [generandoPdf, setGenerandoPdf] = useState(false);
+
+  async function manejarExportar() {
+    setGenerandoPdf(true);
+    try {
+      await exportarPdf({ examenTitulo, nombreAlumno, hostname, appsDistintas, alertasTotales, entradas });
+    } finally {
+      setGenerandoPdf(false);
+    }
+  }
 
   return (
     <div>
@@ -98,10 +115,11 @@ export function Timeline({
             <GaleriaCapturas entradas={entradas} />
             <button
               type="button"
-              onClick={() => exportarPdf({ examenTitulo, nombreAlumno, hostname, appsDistintas, alertasTotales, entradas })}
-              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
+              onClick={manejarExportar}
+              disabled={generandoPdf}
+              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent disabled:opacity-50"
             >
-              Exportar PDF
+              {generandoPdf ? "Generando…" : "Exportar PDF"}
             </button>
           </div>
         </div>
