@@ -43,9 +43,10 @@ export async function finalizarExamen(examenId: string) {
   revalidatePath("/dashboard");
 }
 
-export async function eliminarDatosExamen(examenId: string) {
-  const supabase = await createClient();
-
+async function borrarSesionesYCapturas(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examenId: string,
+): Promise<void> {
   const { data: sesiones } = await supabase
     .from("sesiones_alumnos")
     .select("id")
@@ -61,7 +62,22 @@ export async function eliminarDatosExamen(examenId: string) {
 
   // El ON DELETE CASCADE de registros.sesion_id limpia los registros.
   await supabase.from("sesiones_alumnos").delete().eq("examen_id", examenId);
+}
+
+export async function eliminarDatosExamen(examenId: string) {
+  const supabase = await createClient();
+  await borrarSesionesYCapturas(supabase, examenId);
   await supabase.from("examenes").update({ activo: false }).eq("id", examenId);
+
+  revalidatePath("/dashboard");
+}
+
+/** A diferencia de eliminarDatosExamen, esta tambien hace desaparecer la
+ * tarjeta del examen de la lista (borra la fila de "examenes" entera). */
+export async function eliminarExamen(examenId: string) {
+  const supabase = await createClient();
+  await borrarSesionesYCapturas(supabase, examenId);
+  await supabase.from("examenes").delete().eq("id", examenId);
 
   revalidatePath("/dashboard");
 }

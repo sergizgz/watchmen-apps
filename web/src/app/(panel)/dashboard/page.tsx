@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { crearExamen, eliminarDatosExamen, finalizarExamen } from "./actions";
+import { crearExamen, eliminarDatosExamen, eliminarExamen, finalizarExamen } from "./actions";
 import { CopyCodeButton } from "./copy-code-button";
 import { ConfirmSubmitButton } from "../confirm-submit-button";
 
@@ -133,10 +133,19 @@ export default async function DashboardPage() {
 
                 <form action={eliminarDatosExamen.bind(null, examen.id)}>
                   <ConfirmSubmitButton
-                    mensaje="¿Eliminar TODOS los datos de este examen (sesiones, registros y capturas)? Esta acción no se puede deshacer."
+                    mensaje="¿Eliminar TODOS los datos de este examen (sesiones, registros y capturas)? Esta acción no se puede deshacer. El examen seguirá apareciendo en la lista."
                     className="rounded-md border border-blood-strong/40 bg-blood-strong/10 px-3 py-2 text-sm font-medium text-blood-strong hover:bg-blood-strong/20"
                   >
                     Eliminar datos
+                  </ConfirmSubmitButton>
+                </form>
+
+                <form action={eliminarExamen.bind(null, examen.id)}>
+                  <ConfirmSubmitButton
+                    mensaje="¿Eliminar este examen por completo (datos y la propia tarjeta)? Esta acción no se puede deshacer."
+                    className="rounded-md border border-blood-strong/60 bg-blood-strong/20 px-3 py-2 text-sm font-medium text-blood-strong hover:bg-blood-strong/30"
+                  >
+                    Eliminar examen
                   </ConfirmSubmitButton>
                 </form>
               </div>
