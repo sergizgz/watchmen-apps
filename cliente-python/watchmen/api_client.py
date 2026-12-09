@@ -51,24 +51,20 @@ def iniciar_sesion(base_url: str, examen_id: str, nombre_alumno: str, hostname: 
     return datos["sesion_id"]
 
 
-def enviar_registro(
-    base_url: str,
-    sesion_id: str,
-    url_activa: str | None,
-    apps_abiertas: list[str],
-    captura_base64: str | None,
-) -> bool:
-    """Envia un registro periodico. Devuelve True si el examen sigue activo
-    (si devuelve False, el llamador debe detener la monitorizacion)."""
-    payload = {
-        "sesion_id": sesion_id,
-        "url_activa": url_activa,
-        "apps_abiertas": apps_abiertas,
-    }
-    if captura_base64:
-        payload["captura_base64"] = captura_base64
+def ping_sesion(base_url: str, sesion_id: str) -> bool:
+    """Aviso de vida minimo (sin datos): mantiene "ultima_conexion" al dia
+    cada ciclo para que el profesor vea la conexion sin esperar al siguiente
+    lote de capturas. Devuelve True si el examen sigue activo."""
+    datos = _post(base_url, "/api/sesion/ping", {"sesion_id": sesion_id})
+    return bool(datos.get("activo", False))
 
-    datos = _post(base_url, "/api/registro", payload)
+
+def enviar_lote(base_url: str, sesion_id: str, muestras: list[dict]) -> bool:
+    """Envia de una vez las muestras (URL + apps + captura, cada una con su
+    propio timestamp) acumuladas durante el ultimo minuto. Devuelve True si
+    el examen sigue activo (si devuelve False, el llamador debe detener la
+    monitorizacion)."""
+    datos = _post(base_url, "/api/registro", {"sesion_id": sesion_id, "muestras": muestras})
     return bool(datos.get("activo", False))
 
 
