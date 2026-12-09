@@ -1,16 +1,23 @@
 import { getAdminClient } from "@/lib/supabase/admin";
-import { clientIp, isRateLimited } from "@/lib/rate-limit";
+import { isRateLimited } from "@/lib/rate-limit";
 
 const MAX_CAPTURA_BASE64_CHARS = 3 * 1024 * 1024; // ~2.2MB de imagen decodificada
 const MAX_APPS_ABIERTAS = 100;
 
 export async function POST(request: Request) {
-  if (isRateLimited(`registro:${clientIp(request)}`, 10, 25_000)) {
+  const body = await request.json().catch(() => null);
+  const sesionId = typeof body?.sesion_id === "string" ? body.sesion_id : null;
+
+  if (!sesionId) {
+    return Response.json({ error: "Falta sesion_id" }, { status: 400 });
+  }
+
+  // Por sesion, no por IP: en un aula todos los alumnos suelen compartir la
+  // misma IP publica del centro, y un limite por IP los bloquearia entre si.
+  if (isRateLimited(`registro:${sesionId}`, 12, 60_000)) {
     return Response.json({ error: "Demasiadas peticiones" }, { status: 429 });
   }
 
-  const body = await request.json().catch(() => null);
-  const sesionId = typeof body?.sesion_id === "string" ? body.sesion_id : null;
   const urlActiva = typeof body?.url_activa === "string" ? body.url_activa.slice(0, 2000) : null;
   const appsAbiertas = Array.isArray(body?.apps_abiertas)
     ? body.apps_abiertas.slice(0, MAX_APPS_ABIERTAS).map((a: unknown) => String(a).slice(0, 300))
@@ -18,10 +25,6 @@ export async function POST(request: Request) {
   const capturaBase64 = typeof body?.captura_base64 === "string"
     ? body.captura_base64.slice(0, MAX_CAPTURA_BASE64_CHARS)
     : null;
-
-  if (!sesionId) {
-    return Response.json({ error: "Falta sesion_id" }, { status: 400 });
-  }
 
   const supabase = getAdminClient();
 

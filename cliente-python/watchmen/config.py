@@ -5,7 +5,7 @@ import os
 # recompilar el .exe.
 API_BASE_URL = os.environ.get("WATCHMEN_API_BASE_URL", "https://watchmen-nine.vercel.app")
 
-INTERVALO_SEGUNDOS = 30
+INTERVALO_SEGUNDOS = 10
 
 NAVEGADORES_SOPORTADOS = {"chrome.exe", "msedge.exe", "firefox.exe"}
 

@@ -10,6 +10,7 @@ export type SesionInicial = {
   nombre_alumno: string;
   hostname: string | null;
   ultima_conexion: string;
+  desconectado_en: string | null;
   ultima_url: string | null;
   ultimas_apps: string[];
   ultima_captura_url: string | null;
@@ -17,7 +18,7 @@ export type SesionInicial = {
 
 type EstadoSesion = Omit<SesionInicial, "sesion_id">;
 
-const UMBRAL_DESCONEXION_MS = 45_000;
+const UMBRAL_DESCONEXION_MS = 25_000; // ~2.5x el intervalo de captura (10s)
 
 function formatearHora(timestamp: string) {
   return new Date(timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
@@ -56,6 +57,7 @@ export function LiveGrid({
             nombre_alumno: string;
             hostname: string | null;
             ultima_conexion: string;
+            desconectado_en: string | null;
           };
           setSesiones((anterior) => {
             const copia = new Map(anterior);
@@ -64,6 +66,7 @@ export function LiveGrid({
               nombre_alumno: fila.nombre_alumno,
               hostname: fila.hostname,
               ultima_conexion: fila.ultima_conexion,
+              desconectado_en: fila.desconectado_en,
               ultima_url: existente?.ultima_url ?? null,
               ultimas_apps: existente?.ultimas_apps ?? [],
               ultima_captura_url: existente?.ultima_captura_url ?? null,
@@ -202,6 +205,11 @@ export function LiveGrid({
               <ul className="mt-2 space-y-1">
                 {lista.map(([sesionId, s]) => {
                   const estaConectado = ahora - new Date(s.ultima_conexion).getTime() < UMBRAL_DESCONEXION_MS;
+                  const estado = estaConectado
+                    ? "conectado"
+                    : s.desconectado_en
+                      ? `cerrado a las ${formatearHora(s.desconectado_en)}`
+                      : `últ. vez ${formatearHora(s.ultima_conexion)}`;
                   return (
                     <li key={sesionId} className="flex items-center justify-between gap-2 text-xs">
                       <Link
@@ -210,9 +218,7 @@ export function LiveGrid({
                       >
                         {s.nombre_alumno}
                       </Link>
-                      <span className="shrink-0 text-foreground-muted">
-                        {estaConectado ? "conectado" : `últ. vez ${formatearHora(s.ultima_conexion)}`}
-                      </span>
+                      <span className="shrink-0 text-foreground-muted">{estado}</span>
                     </li>
                   );
                 })}
@@ -265,6 +271,11 @@ export function LiveGrid({
                 <p className="mt-0.5 truncate text-[11px] text-foreground-muted/70">Equipo: {sesion.hostname}</p>
               )}
               <p className="mt-1 truncate text-xs text-foreground-muted">{sesion.ultima_url ?? "Sin URL registrada"}</p>
+              {!conectado && sesion.desconectado_en && (
+                <p className="mt-1 text-xs font-medium text-blood-strong">
+                  Cerrado manualmente a las {formatearHora(sesion.desconectado_en)}
+                </p>
+              )}
             </div>
           </Link>
         );

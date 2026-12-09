@@ -2,7 +2,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (isRateLimited(`sesion:${clientIp(request)}`, 20, 60_000)) {
+  if (isRateLimited(`sesion:${clientIp(request)}`, 60, 60_000)) {
     return Response.json({ error: "Demasiadas peticiones" }, { status: 429 });
   }
 
@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         nombre_alumno: nombreAlumno,
         hostname,
         ultima_conexion: new Date().toISOString(),
+        desconectado_en: null, // una reconexion anula cualquier desconexion previa
       },
       { onConflict: "examen_id,nombre_alumno" },
     )

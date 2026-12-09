@@ -29,12 +29,15 @@ python main.py
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --windowed --name Watchmen --collect-all customtkinter main.py
+pyinstaller --onefile --windowed --name Watchmen --icon assets\watchmen.ico --add-data "assets;assets" --collect-all customtkinter main.py
 ```
 
 El ejecutable queda en `dist/Watchmen.exe`. `--collect-all customtkinter` es
 necesario: sin el, el .exe arranca pero falla al no encontrar los temas/
-fuentes de customtkinter.
+fuentes de customtkinter. `--icon` pone el icono del propio .exe en el
+explorador de Windows; `--add-data "assets;assets"` empaqueta dentro del
+.exe la carpeta `assets/` (el icono que se usa en la ventana y en la
+bandeja), que si no, no se encontraria en tiempo de ejecucion.
 
 `--windowed` evita que se abra una consola detras de la ventana. El .exe no
 esta firmado (ver plan): la primera vez que se ejecute en cada PC, Windows

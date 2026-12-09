@@ -92,6 +92,7 @@ export function Timeline({
   examenTitulo,
   nombreAlumno,
   hostname,
+  desconectadoEn,
   appsDistintas,
   alertasTotales,
   entradas,
@@ -99,6 +100,7 @@ export function Timeline({
   examenTitulo: string;
   nombreAlumno: string;
   hostname: string | null;
+  desconectadoEn: string | null;
   appsDistintas: string[];
   alertasTotales: string[];
   entradas: EntradaTimeline[];
@@ -124,6 +126,12 @@ export function Timeline({
             Exportar PDF
           </button>
         </div>
+
+        {desconectadoEn && (
+          <div className="mt-4 rounded-md bg-blood-strong/15 p-3 text-sm text-blood-strong">
+            El alumno cerró el programa manualmente a las {formatearHora(desconectadoEn)}.
+          </div>
+        )}
 
         {alertasTotales.length > 0 && (
           <div className="mt-4 rounded-md bg-blood-strong/15 p-3 text-sm text-blood-strong">

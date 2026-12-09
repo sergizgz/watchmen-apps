@@ -14,7 +14,7 @@ export default async function AlumnoPage({
 
   const { data: sesion } = await supabase
     .from("sesiones_alumnos")
-    .select("id, nombre_alumno, hostname")
+    .select("id, nombre_alumno, hostname, desconectado_en")
     .eq("id", sesionId)
     .eq("examen_id", examenId)
     .maybeSingle();
@@ -70,6 +70,7 @@ export default async function AlumnoPage({
       examenTitulo={examenTitulo ?? ""}
       nombreAlumno={sesion.nombre_alumno}
       hostname={sesion.hostname}
+      desconectadoEn={sesion.desconectado_en}
       appsDistintas={appsDistintas}
       alertasTotales={alertasTotales}
       entradas={entradas}

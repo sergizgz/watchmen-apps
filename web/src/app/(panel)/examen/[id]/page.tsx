@@ -19,7 +19,7 @@ export default async function ExamenPage({ params }: { params: Promise<{ id: str
 
   const { data: sesiones } = await supabase
     .from("sesiones_alumnos")
-    .select("id, nombre_alumno, hostname, ultima_conexion")
+    .select("id, nombre_alumno, hostname, ultima_conexion, desconectado_en")
     .eq("examen_id", id)
     .order("nombre_alumno", { ascending: true });
 
@@ -40,6 +40,7 @@ export default async function ExamenPage({ params }: { params: Promise<{ id: str
         nombre_alumno: sesion.nombre_alumno,
         hostname: sesion.hostname,
         ultima_conexion: sesion.ultima_conexion,
+        desconectado_en: sesion.desconectado_en,
         ultima_url: ultimo?.url_activa ?? null,
         ultimas_apps: (ultimo?.apps_abiertas as string[] | null) ?? [],
         ultima_captura_url: ultimaCaptura?.captura_url ?? null,

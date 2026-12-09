@@ -29,5 +29,5 @@ python main.py
 # ---
 # Para generar el .exe final (una vez todo funcione bien con "python main.py"):
 pip install pyinstaller
-pyinstaller --onefile --windowed --name Watchmen --collect-all customtkinter main.py
+pyinstaller --onefile --windowed --name Watchmen --icon assets\watchmen.ico --add-data "assets;assets" --collect-all customtkinter main.py
 # El resultado queda en la carpeta dist\Watchmen.exe

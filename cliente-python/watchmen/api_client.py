@@ -70,3 +70,13 @@ def enviar_registro(
 
     datos = _post(base_url, "/api/registro", payload)
     return bool(datos.get("activo", False))
+
+
+def desconectar_sesion(base_url: str, sesion_id: str) -> None:
+    """Avisa de un cierre voluntario (el alumno le da a "Salir"). Best-effort:
+    si falla (sin red, timeout...) no se reintenta ni se bloquea el cierre,
+    el profesor seguira viendo la desconexion por el aviso de 25s sin datos."""
+    try:
+        _post(base_url, "/api/sesion/desconectar", {"sesion_id": sesion_id})
+    except ErrorAPI:
+        pass

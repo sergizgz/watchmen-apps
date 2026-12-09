@@ -2,7 +2,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (isRateLimited(`validar:${clientIp(request)}`, 20, 60_000)) {
+  if (isRateLimited(`validar:${clientIp(request)}`, 60, 60_000)) {
     return Response.json({ error: "Demasiadas peticiones" }, { status: 429 });
   }
 

@@ -14,7 +14,7 @@ import socket
 import threading
 import tkinter.messagebox as messagebox
 
-from watchmen.api_client import ErrorAPI, iniciar_sesion, validar_examen
+from watchmen.api_client import ErrorAPI, desconectar_sesion, iniciar_sesion, validar_examen
 from watchmen.config import API_BASE_URL
 from watchmen.diagnostico import configurar as configurar_diagnostico, hilo_con_registro
 from watchmen.monitor import MonitorExamen
@@ -58,7 +58,7 @@ def _iniciar_monitorizacion(ventana: PantallaInicio, sesion_id: str) -> None:
     monitor = MonitorExamen(API_BASE_URL, sesion_id, on_finalizado=al_finalizar)
     monitor.iniciar()
 
-    icono = IconoBandeja(on_salir=lambda icon, item: _salir(monitor, icono))
+    icono = IconoBandeja(on_salir=lambda icon, item: _salir(monitor, icono, sesion_id))
     logging.info("Arrancando icono de bandeja")
     threading.Thread(target=hilo_con_registro(icono.mostrar), daemon=True).start()
 
@@ -69,9 +69,11 @@ def _avisar_fin_y_salir(icono: IconoBandeja) -> None:
     os._exit(0)
 
 
-def _salir(monitor: MonitorExamen, icono: IconoBandeja) -> None:
+def _salir(monitor: MonitorExamen, icono: IconoBandeja, sesion_id: str) -> None:
     monitor.detener()
     icono.detener()
+    logging.info("Cierre voluntario, avisando al servidor")
+    desconectar_sesion(API_BASE_URL, sesion_id)
     os._exit(0)
 
 
