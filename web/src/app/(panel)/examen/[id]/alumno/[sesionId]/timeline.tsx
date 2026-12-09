@@ -13,6 +13,7 @@ export type EntradaTimeline = {
 
 function formatearHora(timestamp: string) {
   return new Date(timestamp).toLocaleString("es-ES", {
+    timeZone: "Europe/Madrid",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

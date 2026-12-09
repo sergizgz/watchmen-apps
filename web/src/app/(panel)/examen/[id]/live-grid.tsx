@@ -21,7 +21,11 @@ type EstadoSesion = Omit<SesionInicial, "sesion_id">;
 const UMBRAL_DESCONEXION_MS = 25_000; // ~2.5x el intervalo de captura (10s)
 
 function formatearHora(timestamp: string) {
-  return new Date(timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  return new Date(timestamp).toLocaleTimeString("es-ES", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export function LiveGrid({

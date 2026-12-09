@@ -97,12 +97,14 @@ class PantallaInicio(ctk.CTk):
             text="Comenzar examen",
             state="disabled",
             command=self._comenzar,
+            height=40,
+            font=ctk.CTkFont(size=14, weight="bold"),
             fg_color=ACENTO,
             hover_color=ACENTO_FUERTE,
             text_color=FONDO,
             text_color_disabled=FONDO,
         )
-        self.boton.pack(pady=18)
+        self.boton.pack(padx=32, pady=18, fill="x")
 
     def _actualizar_boton(self) -> None:
         if self.boton.cget("text") == "Comenzar examen":
