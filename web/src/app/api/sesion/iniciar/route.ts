@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   const { data: examen, error: examenError } = await supabase
     .from("examenes")
-    .select("id, activo, profesor_id, intervalo_captura_segundos")
+    .select("id, activo, profesor_id, intervalo_captura_segundos, permite_sin_conexion")
     .eq("id", examenId)
     .maybeSingle();
 
@@ -68,5 +68,6 @@ export async function POST(request: Request) {
     sesion_id: sesion.id,
     palabras_clave: palabrasClave,
     intervalo_captura_segundos: examen.intervalo_captura_segundos,
+    permite_sin_conexion: examen.permite_sin_conexion,
   });
 }

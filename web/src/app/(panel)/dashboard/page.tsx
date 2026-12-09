@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import {
   actualizarIntervaloCaptura,
+  actualizarPermiteSinConexion,
   crearExamen,
   eliminarDatosExamen,
   eliminarExamen,
@@ -10,6 +11,7 @@ import {
 import { CopyCodeButton } from "./copy-code-button";
 import { ConfirmSubmitButton } from "../confirm-submit-button";
 import { IntervaloCapturaSelect } from "./intervalo-captura-select";
+import { PermiteSinConexionToggle } from "./permite-sin-conexion-toggle";
 
 // Cuota gratuita de Supabase Storage. El bucket "capturas" es compartido por
 // todos los profesores del centro, asi que este aviso no es solo "mis datos",
@@ -27,7 +29,7 @@ export default async function DashboardPage() {
   const { data: examenes } = await supabase
     .from("examenes")
     .select(
-      "id, titulo, codigo_acceso, activo, created_at, intervalo_captura_segundos, sesiones_alumnos(hostname)",
+      "id, titulo, codigo_acceso, activo, created_at, intervalo_captura_segundos, permite_sin_conexion, sesiones_alumnos(hostname)",
     )
     .order("created_at", { ascending: false });
 
@@ -60,7 +62,7 @@ export default async function DashboardPage() {
         <h2 className="mb-3 font-display text-lg uppercase tracking-wide text-foreground">
           Crear nuevo examen
         </h2>
-        <form action={crearExamen} className="flex gap-2">
+        <form action={crearExamen} className="flex flex-wrap items-center gap-2">
           <input
             name="titulo"
             required
@@ -76,6 +78,10 @@ export default async function DashboardPage() {
             <option value={60}>Foto cada 1 min</option>
             <option value={120}>Foto cada 2 min</option>
           </select>
+          <label className="flex items-center gap-1.5 text-sm text-foreground-muted">
+            <input type="checkbox" name="permite_sin_conexion" className="h-3.5 w-3.5 accent-accent" />
+            Permitir sin conexión
+          </label>
           <button
             type="submit"
             className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
@@ -129,6 +135,9 @@ export default async function DashboardPage() {
                   <CopyCodeButton codigo={examen.codigo_acceso} />
                   <form action={actualizarIntervaloCaptura.bind(null, examen.id)}>
                     <IntervaloCapturaSelect valorInicial={examen.intervalo_captura_segundos} />
+                  </form>
+                  <form action={actualizarPermiteSinConexion.bind(null, examen.id)}>
+                    <PermiteSinConexionToggle valorInicial={examen.permite_sin_conexion} />
                   </form>
                 </div>
               </div>

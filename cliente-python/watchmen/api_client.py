@@ -45,12 +45,13 @@ def validar_examen(base_url: str, codigo_acceso: str) -> str:
 
 def iniciar_sesion(
     base_url: str, examen_id: str, nombre_alumno: str, hostname: str
-) -> tuple[str, list[str], int]:
-    """Devuelve (sesion_id, palabras_clave, intervalo_captura_segundos) --
-    sesion_id se reutiliza si el alumno ya estaba conectado. Las palabras
-    clave son las del profesor del examen (fijas + las suyas personalizadas)
-    y se usan para decidir cuando vale la pena forzar una captura de pantalla
-    fuera de turno. El intervalo lo decide el profesor al crear el examen."""
+) -> tuple[str, list[str], int, bool]:
+    """Devuelve (sesion_id, palabras_clave, intervalo_captura_segundos,
+    permite_sin_conexion) -- sesion_id se reutiliza si el alumno ya estaba
+    conectado. Las palabras clave son las del profesor del examen (fijas +
+    las suyas personalizadas) y se usan para decidir cuando vale la pena
+    forzar una captura de pantalla fuera de turno. El intervalo y el permiso
+    de seguir sin conexion los decide el profesor al crear el examen."""
     datos = _post(
         base_url,
         "/api/sesion/iniciar",
@@ -61,6 +62,7 @@ def iniciar_sesion(
         datos["sesion_id"],
         list(datos.get("palabras_clave") or []),
         int(intervalo) if intervalo else INTERVALO_MINIMO_CAPTURA_PANTALLA,
+        bool(datos.get("permite_sin_conexion", False)),
     )
 
 

@@ -9,7 +9,14 @@ unica excepcion es que la URL o alguna app coincida con una palabra clave
 sospechosa (las del profesor del examen): en ese caso si vale la pena una
 foto inmediata, sin esperar al proximo ciclo. Cada MUESTRAS_POR_LOTE ciclos
 se manda agrupado todo lo anterior en una sola peticion. Vive en su propio
-hilo para no bloquear la interfaz ni el icono de la bandeja."""
+hilo para no bloquear la interfaz ni el icono de la bandeja.
+
+Si el examen tiene "permite_sin_conexion" activado, ademas de reintentar en
+memoria cada muestra se escribe tambien en la cola local en disco (ver
+cola_local.py), y el envio por lotes se hace drenando esa cola (un trozo de
+MUESTRAS_POR_LOTE cada vez, al mismo ritmo de siempre, para no pasarse del
+limite de peticiones por minuto de la API) en vez de un buffer en memoria que
+se recorta si hay un corte largo."""
 
 from __future__ import annotations
 
@@ -22,6 +29,7 @@ from typing import Callable
 
 import uiautomation as auto
 
+from watchmen import cola_local
 from watchmen.api_client import ErrorAPI, enviar_lote, ping_sesion
 from watchmen.captura import (
     capturar_pantalla_jpeg,
@@ -30,6 +38,8 @@ from watchmen.captura import (
     obtener_url_navegador_activo,
 )
 from watchmen.config import INTERVALO_SEGUNDOS, MUESTRAS_POR_LOTE
+
+ESPERA_CICLO_FINALIZANDO = 15  # segundos: al vaciar la cola tras el fin del examen, no hace falta esperar el ciclo normal
 
 
 def _coincide_palabra_clave(texto: str | None, palabras_clave: list[str]) -> bool:
@@ -46,12 +56,14 @@ class MonitorExamen:
         sesion_id: str,
         palabras_clave: list[str],
         intervalo_minimo_captura_pantalla: int,
+        permite_sin_conexion: bool,
         on_finalizado: Callable[[], None],
     ):
         self.base_url = base_url
         self.sesion_id = sesion_id
         self.palabras_clave = palabras_clave
         self.intervalo_minimo_captura_pantalla = intervalo_minimo_captura_pantalla
+        self.permite_sin_conexion = permite_sin_conexion
         self.on_finalizado = on_finalizado
         self._hash_ultima_captura: str | None = None
         self._ultima_captura_pantalla: float | None = None
@@ -70,25 +82,47 @@ class MonitorExamen:
         # hilo principal de tkinter ya lo hace implicitamente, este no).
         with auto.UIAutomationInitializerInThread():
             lote: list[dict] = []
+            ciclos_sin_enviar = 0
+            finalizando = False  # el examen ya acabo, solo queda vaciar la cola local pendiente
             while not self._detener.is_set():
                 try:
-                    lote.append(self._capturar_muestra())
-
-                    if not self._hacer_ping():
-                        break
-
-                    if len(lote) >= MUESTRAS_POR_LOTE:
-                        if self._intentar_enviar_lote(lote):
-                            lote = []
+                    if not finalizando:
+                        muestra = self._capturar_muestra()
+                        if self.permite_sin_conexion:
+                            cola_local.encolar_muestra(muestra)
                         else:
-                            # Corte de red: se reintenta en el siguiente
-                            # ciclo, pero sin dejar crecer el lote sin limite.
-                            lote = lote[-MUESTRAS_POR_LOTE * 2 :]
+                            lote.append(muestra)
+
+                        if not self._hacer_ping_activo():
+                            if self.permite_sin_conexion and cola_local.hay_pendientes():
+                                finalizando = True
+                            else:
+                                self.detener()
+                                self.on_finalizado()
+                                break
+
+                    ciclos_sin_enviar += 1
+                    if finalizando or ciclos_sin_enviar >= MUESTRAS_POR_LOTE:
+                        ciclos_sin_enviar = 0
+                        if self.permite_sin_conexion:
+                            vacia = self._drenar_un_lote_local()
+                            if finalizando and vacia:
+                                cola_local.limpiar_si_vacia()
+                                self.detener()
+                                self.on_finalizado()
+                                break
+                        else:
+                            if self._intentar_enviar_lote(lote):
+                                lote = []
+                            else:
+                                # Corte de red: se reintenta en el siguiente
+                                # ciclo, pero sin dejar crecer el lote sin limite.
+                                lote = lote[-MUESTRAS_POR_LOTE * 2 :]
                 except Exception:
                     # Un fallo puntual (captura, red, etc.) no debe tirar el
                     # hilo: se registra para poder diagnosticarlo despues.
                     logging.exception("Fallo en un ciclo de monitorizacion")
-                self._detener.wait(INTERVALO_SEGUNDOS)
+                self._detener.wait(ESPERA_CICLO_FINALIZANDO if finalizando else INTERVALO_SEGUNDOS)
 
     def _capturar_muestra(self) -> dict:
         url_activa = obtener_url_navegador_activo()
@@ -129,19 +163,16 @@ class MonitorExamen:
             "captura_base64": captura_base64,
         }
 
-    def _hacer_ping(self) -> bool:
-        """Devuelve False si el examen ya ha finalizado (y el bucle debe
-        detenerse); un fallo de red puntual no detiene nada, se reintenta en
-        el siguiente ciclo."""
+    def _hacer_ping_activo(self) -> bool:
+        """Devuelve False si el servidor confirma que el examen ya ha
+        finalizado; un fallo de red puntual no cuenta como finalizado, se
+        reintenta en el siguiente ciclo. Quien llama decide que hacer con la
+        respuesta (p.ej. si hay cola local pendiente, seguir vaciandola antes
+        de detenerse del todo)."""
         try:
-            activo = ping_sesion(self.base_url, self.sesion_id)
+            return ping_sesion(self.base_url, self.sesion_id)
         except ErrorAPI:
             return True
-        if not activo:
-            self.detener()
-            self.on_finalizado()
-            return False
-        return True
 
     def _intentar_enviar_lote(self, lote: list[dict]) -> bool:
         """Devuelve True si el envio tuvo exito (el buffer debe vaciarse)."""
@@ -153,3 +184,19 @@ class MonitorExamen:
             self.detener()
             self.on_finalizado()
         return True
+
+    def _drenar_un_lote_local(self) -> bool:
+        """Intenta mandar el siguiente trozo (hasta MUESTRAS_POR_LOTE) de la
+        cola local en disco. Devuelve True si la cola queda vacia tras el
+        intento (nada pendiente, se haya podido enviar o no habia nada que
+        enviar)."""
+        pendientes = cola_local.leer_pendientes()
+        if not pendientes:
+            return True
+        trozo = pendientes[:MUESTRAS_POR_LOTE]
+        try:
+            enviar_lote(self.base_url, self.sesion_id, trozo)
+        except ErrorAPI:
+            return False  # seguimos sin red: se reintenta en el siguiente ciclo
+        cola_local.quitar_primeras(len(trozo))
+        return len(pendientes) <= len(trozo)

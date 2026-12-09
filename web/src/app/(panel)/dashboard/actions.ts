@@ -30,6 +30,7 @@ export async function crearExamen(formData: FormData) {
   const titulo = String(formData.get("titulo") ?? "").trim();
   if (!titulo) return;
   const intervaloCaptura = parsearIntervaloCaptura(formData.get("intervalo_captura_segundos"));
+  const permiteSinConexion = formData.get("permite_sin_conexion") === "on";
 
   const supabase = await createClient();
   const { data: userData } = await supabase.auth.getUser();
@@ -43,6 +44,7 @@ export async function crearExamen(formData: FormData) {
       titulo,
       codigo_acceso: generarCodigoAcceso(),
       intervalo_captura_segundos: intervaloCaptura,
+      permite_sin_conexion: permiteSinConexion,
     });
     if (!error) break;
     if (error.code !== "23505") break; // distinto de "codigo duplicado": no insistir
@@ -58,6 +60,13 @@ export async function actualizarIntervaloCaptura(examenId: string, formData: For
     .from("examenes")
     .update({ intervalo_captura_segundos: intervaloCaptura })
     .eq("id", examenId);
+  revalidatePath("/dashboard");
+}
+
+export async function actualizarPermiteSinConexion(examenId: string, formData: FormData) {
+  const permiteSinConexion = formData.get("permite_sin_conexion") === "on";
+  const supabase = await createClient();
+  await supabase.from("examenes").update({ permite_sin_conexion: permiteSinConexion }).eq("id", examenId);
   revalidatePath("/dashboard");
 }
 
