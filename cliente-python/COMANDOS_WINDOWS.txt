@@ -1,6 +1,11 @@
 # Watchmen - cliente del alumno
 # Comandos para copiar y pegar en PowerShell, dentro de la carpeta cliente-python.
 # Pégalos uno a uno (o todo el bloque de golpe, PowerShell ignora las líneas con #).
+#
+# IMPORTANTE: no abras PowerShell como Administrador para nada de esto. Si lo
+# haces una vez, pip deja archivos de cache con permisos de admin y luego, sin
+# admin, falla con "Permission denied" al instalar. Usa siempre una ventana
+# normal (no administrador).
 
 # 1. Solo la primera vez, si al activar el entorno da error de "scripts deshabilitados":
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
@@ -13,6 +18,10 @@ python -m venv .venv
 
 # 4. Instalar las dependencias (solo hace falta una vez, salvo que borres .venv)
 pip install -r requirements.txt
+
+# Si el paso anterior da "Permission denied" en la cache de pip (típico si en
+# algún momento abriste PowerShell como Administrador), usa esto en su lugar:
+pip install --no-cache-dir -r requirements.txt
 
 # 5. Arrancar el cliente
 python main.py
