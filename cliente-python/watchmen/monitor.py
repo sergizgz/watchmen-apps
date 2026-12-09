@@ -1,15 +1,15 @@
 """Bucle en segundo plano. Cada INTERVALO_SEGUNDOS se registran URL y apps
 abiertas (sin limite: esto no cambia aunque no haya foto nueva) y se manda un
 ping ligero (para que el profesor vea la conexion al segundo). La foto de
-pantalla en si se limita a INTERVALO_MINIMO_CAPTURA_PANTALLA como maximo: un
-alumno cambia de ventana constantemente durante un examen sin que eso sea
-nada sospechoso, asi que "cualquier cambio" no sirve como motivo para saltarse
-el limite. La unica excepcion es que la URL o alguna app coincida con una
-palabra clave sospechosa (las del profesor del examen): en ese caso si vale
-la pena una foto inmediata, sin esperar al proximo ciclo de 60s. Cada
-MUESTRAS_POR_LOTE ciclos se manda agrupado todo lo anterior en una sola
-peticion. Vive en su propio hilo para no bloquear la interfaz ni el icono de
-la bandeja."""
+pantalla en si se limita a intervalo_minimo_captura_pantalla como maximo (el
+intervalo que eligio el profesor al crear el examen): un alumno cambia de
+ventana constantemente durante un examen sin que eso sea nada sospechoso,
+asi que "cualquier cambio" no sirve como motivo para saltarse el limite. La
+unica excepcion es que la URL o alguna app coincida con una palabra clave
+sospechosa (las del profesor del examen): en ese caso si vale la pena una
+foto inmediata, sin esperar al proximo ciclo. Cada MUESTRAS_POR_LOTE ciclos
+se manda agrupado todo lo anterior en una sola peticion. Vive en su propio
+hilo para no bloquear la interfaz ni el icono de la bandeja."""
 
 from __future__ import annotations
 
@@ -29,11 +29,7 @@ from watchmen.captura import (
     listar_ventanas_abiertas,
     obtener_url_navegador_activo,
 )
-from watchmen.config import (
-    INTERVALO_MINIMO_CAPTURA_PANTALLA,
-    INTERVALO_SEGUNDOS,
-    MUESTRAS_POR_LOTE,
-)
+from watchmen.config import INTERVALO_SEGUNDOS, MUESTRAS_POR_LOTE
 
 
 def _coincide_palabra_clave(texto: str | None, palabras_clave: list[str]) -> bool:
@@ -49,11 +45,13 @@ class MonitorExamen:
         base_url: str,
         sesion_id: str,
         palabras_clave: list[str],
+        intervalo_minimo_captura_pantalla: int,
         on_finalizado: Callable[[], None],
     ):
         self.base_url = base_url
         self.sesion_id = sesion_id
         self.palabras_clave = palabras_clave
+        self.intervalo_minimo_captura_pantalla = intervalo_minimo_captura_pantalla
         self.on_finalizado = on_finalizado
         self._hash_ultima_captura: str | None = None
         self._ultima_captura_pantalla: float | None = None
@@ -98,9 +96,9 @@ class MonitorExamen:
 
         # La URL/apps se registran siempre cada ciclo (10s), sin limite: un
         # cambio de pantalla a algo con palabra clave queda registrado aqui
-        # sin depender de si hay foto o no. La foto en si se limita a
-        # INTERVALO_MINIMO_CAPTURA_PANTALLA, salvo que haya un motivo real
-        # (palabra clave sospechosa) para saltarselo.
+        # sin depender de si hay foto o no. La foto en si se limita al
+        # intervalo que eligio el profesor para este examen, salvo que haya
+        # un motivo real (palabra clave sospechosa) para saltarselo.
         hay_alerta = _coincide_palabra_clave(url_activa, self.palabras_clave) or any(
             _coincide_palabra_clave(app, self.palabras_clave) for app in apps_abiertas
         )
@@ -109,7 +107,7 @@ class MonitorExamen:
         debe_intentar_captura = (
             hay_alerta
             or self._ultima_captura_pantalla is None
-            or ahora - self._ultima_captura_pantalla >= INTERVALO_MINIMO_CAPTURA_PANTALLA
+            or ahora - self._ultima_captura_pantalla >= self.intervalo_minimo_captura_pantalla
         )
 
         captura_base64 = None

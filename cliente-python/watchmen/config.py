@@ -23,7 +23,9 @@ CALIDAD_JPEG = 35
 # pantalla en si solo se vuelve a intentar como maximo cada este tiempo (y
 # ademas solo se sube si cambio respecto a la anterior). Con varios
 # profesores compartiendo el mismo almacenamiento gratuito, esto evita que
-# un examen largo con una pantalla muy activa agote la cuota.
+# un examen largo con una pantalla muy activa agote la cuota. El profesor
+# puede elegir otro intervalo al crear el examen (web): esto es solo el
+# valor de respaldo si la API no devuelve ninguno.
 INTERVALO_MINIMO_CAPTURA_PANTALLA = 60
 
 TEXTO_AVISO = (

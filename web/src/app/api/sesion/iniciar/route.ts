@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   const { data: examen, error: examenError } = await supabase
     .from("examenes")
-    .select("id, activo, profesor_id")
+    .select("id, activo, profesor_id, intervalo_captura_segundos")
     .eq("id", examenId)
     .maybeSingle();
 
@@ -64,5 +64,9 @@ export async function POST(request: Request) {
     ...(personalizadas ?? []).map((fila) => fila.palabra),
   ];
 
-  return Response.json({ sesion_id: sesion.id, palabras_clave: palabrasClave });
+  return Response.json({
+    sesion_id: sesion.id,
+    palabras_clave: palabrasClave,
+    intervalo_captura_segundos: examen.intervalo_captura_segundos,
+  });
 }

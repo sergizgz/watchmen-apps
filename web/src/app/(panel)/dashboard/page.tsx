@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { crearExamen, eliminarDatosExamen, eliminarExamen, finalizarExamen } from "./actions";
+import {
+  actualizarIntervaloCaptura,
+  crearExamen,
+  eliminarDatosExamen,
+  eliminarExamen,
+  finalizarExamen,
+} from "./actions";
 import { CopyCodeButton } from "./copy-code-button";
 import { ConfirmSubmitButton } from "../confirm-submit-button";
+import { IntervaloCapturaSelect } from "./intervalo-captura-select";
 
 // Cuota gratuita de Supabase Storage. El bucket "capturas" es compartido por
 // todos los profesores del centro, asi que este aviso no es solo "mis datos",
@@ -19,7 +26,9 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: examenes } = await supabase
     .from("examenes")
-    .select("id, titulo, codigo_acceso, activo, created_at, sesiones_alumnos(hostname)")
+    .select(
+      "id, titulo, codigo_acceso, activo, created_at, intervalo_captura_segundos, sesiones_alumnos(hostname)",
+    )
     .order("created_at", { ascending: false });
 
   const { data: bytesUsados } = await supabase.rpc("almacenamiento_capturas");
@@ -58,6 +67,15 @@ export default async function DashboardPage() {
             placeholder="Título del examen (ej. Examen Redes 2º DAM)"
             className="flex-1 rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted/60 focus:border-accent focus:outline-none"
           />
+          <select
+            name="intervalo_captura_segundos"
+            defaultValue={60}
+            className="rounded-md border border-border-subtle bg-surface-raised px-2 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
+          >
+            <option value={30}>Foto cada 30s</option>
+            <option value={60}>Foto cada 1 min</option>
+            <option value={120}>Foto cada 2 min</option>
+          </select>
           <button
             type="submit"
             className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
@@ -107,8 +125,11 @@ export default async function DashboardPage() {
                 <p className="text-sm text-foreground-muted">
                   {numEquipos} equipo(s) conectado(s) · {numAlumnos} alumno(s)
                 </p>
-                <div className="mt-1">
+                <div className="mt-1 flex items-center gap-2">
                   <CopyCodeButton codigo={examen.codigo_acceso} />
+                  <form action={actualizarIntervaloCaptura.bind(null, examen.id)}>
+                    <IntervaloCapturaSelect valorInicial={examen.intervalo_captura_segundos} />
+                  </form>
                 </div>
               </div>
 

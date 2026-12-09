@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import requests
 
+from watchmen.config import INTERVALO_MINIMO_CAPTURA_PANTALLA
+
 TIMEOUT_SEGUNDOS = 10
 
 
@@ -43,17 +45,23 @@ def validar_examen(base_url: str, codigo_acceso: str) -> str:
 
 def iniciar_sesion(
     base_url: str, examen_id: str, nombre_alumno: str, hostname: str
-) -> tuple[str, list[str]]:
-    """Devuelve (sesion_id, palabras_clave) -- sesion_id se reutiliza si el
-    alumno ya estaba conectado. Las palabras clave son las del profesor del
-    examen (fijas + las suyas personalizadas) y se usan para decidir cuando
-    vale la pena forzar una captura de pantalla fuera de turno."""
+) -> tuple[str, list[str], int]:
+    """Devuelve (sesion_id, palabras_clave, intervalo_captura_segundos) --
+    sesion_id se reutiliza si el alumno ya estaba conectado. Las palabras
+    clave son las del profesor del examen (fijas + las suyas personalizadas)
+    y se usan para decidir cuando vale la pena forzar una captura de pantalla
+    fuera de turno. El intervalo lo decide el profesor al crear el examen."""
     datos = _post(
         base_url,
         "/api/sesion/iniciar",
         {"examen_id": examen_id, "nombre_alumno": nombre_alumno, "hostname": hostname},
     )
-    return datos["sesion_id"], list(datos.get("palabras_clave") or [])
+    intervalo = datos.get("intervalo_captura_segundos")
+    return (
+        datos["sesion_id"],
+        list(datos.get("palabras_clave") or []),
+        int(intervalo) if intervalo else INTERVALO_MINIMO_CAPTURA_PANTALLA,
+    )
 
 
 def ping_sesion(base_url: str, sesion_id: str) -> bool:
