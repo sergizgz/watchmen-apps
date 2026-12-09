@@ -7,11 +7,12 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const codigoAcceso = typeof body?.codigo_acceso === "string"
-    ? body.codigo_acceso.trim().toUpperCase()
-    : null;
+  const codigoAcceso = typeof body?.codigo_acceso === "string" ? body.codigo_acceso.trim() : null;
 
-  if (!codigoAcceso || !/^[A-Z0-9]{6}$/.test(codigoAcceso)) {
+  // Sensible a mayusculas/minusculas a proposito: los codigos solo se generan
+  // en mayusculas, asi que escribirlo en minuscula ya no coincide con ninguno
+  // real y cae en el mismo "no existe" de mas abajo.
+  if (!codigoAcceso || !/^[A-Za-z0-9]{6}$/.test(codigoAcceso)) {
     return Response.json({ error: "Codigo de examen invalido" }, { status: 400 });
   }
 
