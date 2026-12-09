@@ -4,6 +4,17 @@ import { crearExamen, eliminarDatosExamen, finalizarExamen } from "./actions";
 import { CopyCodeButton } from "./copy-code-button";
 import { ConfirmSubmitButton } from "../confirm-submit-button";
 
+// Cuota gratuita de Supabase Storage. El bucket "capturas" es compartido por
+// todos los profesores del centro, asi que este aviso no es solo "mis datos",
+// es el consumo de todo el mundo contra el mismo limite.
+const LIMITE_STORAGE_BYTES = 1024 ** 3; // 1 GB
+
+function formatearBytes(bytes: number): string {
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(0)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: examenes } = await supabase
@@ -11,8 +22,31 @@ export default async function DashboardPage() {
     .select("id, titulo, codigo_acceso, activo, created_at, sesiones_alumnos(hostname)")
     .order("created_at", { ascending: false });
 
+  const { data: bytesUsados } = await supabase.rpc("almacenamiento_capturas");
+  const bytes = bytesUsados ?? 0;
+  const porcentaje = Math.min(100, (bytes / LIMITE_STORAGE_BYTES) * 100);
+
   return (
     <div className="space-y-8">
+      <section className="rounded-lg border border-border-subtle bg-surface p-5">
+        <div className="mb-1 flex items-center justify-between text-sm">
+          <span className="text-foreground-muted">
+            Almacenamiento de capturas (compartido entre todos los profesores)
+          </span>
+          <span className="font-medium text-foreground">
+            {formatearBytes(bytes)} de 1 GB ({porcentaje.toFixed(1)}%)
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
+          <div
+            className={
+              "h-full rounded-full " + (porcentaje > 85 ? "bg-blood-strong" : porcentaje > 60 ? "bg-accent" : "bg-accent/60")
+            }
+            style={{ width: `${porcentaje}%` }}
+          />
+        </div>
+      </section>
+
       <section className="rounded-lg border border-border-subtle bg-surface p-5">
         <h2 className="mb-3 font-display text-lg uppercase tracking-wide text-foreground">
           Crear nuevo examen
