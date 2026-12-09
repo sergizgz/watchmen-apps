@@ -8,7 +8,7 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: examenes } = await supabase
     .from("examenes")
-    .select("id, titulo, codigo_acceso, activo, created_at, sesiones_alumnos(count)")
+    .select("id, titulo, codigo_acceso, activo, created_at, sesiones_alumnos(hostname)")
     .order("created_at", { ascending: false });
 
   return (
@@ -39,9 +39,17 @@ export default async function DashboardPage() {
         )}
 
         {(examenes ?? []).map((examen) => {
-          const numAlumnos = Array.isArray(examen.sesiones_alumnos)
-            ? examen.sesiones_alumnos[0]?.count ?? 0
-            : 0;
+          const sesiones = Array.isArray(examen.sesiones_alumnos) ? examen.sesiones_alumnos : [];
+          const numAlumnos = sesiones.length;
+          const hostnamesVistos = new Set<string>();
+          let numEquipos = 0;
+          for (const sesion of sesiones) {
+            if (sesion.hostname) {
+              if (hostnamesVistos.has(sesion.hostname)) continue;
+              hostnamesVistos.add(sesion.hostname);
+            }
+            numEquipos += 1; // sin hostname (no deberia pasar): cuenta como su propio equipo
+          }
 
           return (
             <div
@@ -62,7 +70,9 @@ export default async function DashboardPage() {
                     {examen.activo ? "Activo" : "Finalizado"}
                   </span>
                 </div>
-                <p className="text-sm text-foreground-muted">{numAlumnos} alumno(s) conectado(s)</p>
+                <p className="text-sm text-foreground-muted">
+                  {numEquipos} equipo(s) conectado(s) · {numAlumnos} alumno(s)
+                </p>
                 <div className="mt-1">
                   <CopyCodeButton codigo={examen.codigo_acceso} />
                 </div>
