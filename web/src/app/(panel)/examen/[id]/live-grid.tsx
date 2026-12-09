@@ -19,6 +19,10 @@ type EstadoSesion = Omit<SesionInicial, "sesion_id">;
 
 const UMBRAL_DESCONEXION_MS = 45_000;
 
+function formatearHora(timestamp: string) {
+  return new Date(timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+}
+
 export function LiveGrid({
   examenId,
   sesionesIniciales,
@@ -121,14 +125,30 @@ export function LiveGrid({
     a[1].nombre_alumno.localeCompare(b[1].nombre_alumno),
   );
 
-  // Agrupa por hostname para detectar reconexiones con el nombre mal escrito:
-  // el mismo equipo apareciendo bajo dos nombres de alumno distintos.
-  const nombresPorHostname = new Map<string, string[]>();
-  for (const [, sesion] of listaOrdenada) {
-    if (!sesion.hostname) continue;
-    const lista = nombresPorHostname.get(sesion.hostname) ?? [];
-    lista.push(sesion.nombre_alumno);
-    nombresPorHostname.set(sesion.hostname, lista);
+  // Agrupa por hostname: varias sesiones en el mismo equipo normalmente
+  // significan que el alumno se desconecto y volvio a entrar escribiendo su
+  // nombre de forma distinta, en vez de reconectar sobre la misma sesion.
+  const porHostname = new Map<string, Array<[string, EstadoSesion]>>();
+  const sinEquipo: Array<[string, EstadoSesion]> = [];
+  for (const entrada of listaOrdenada) {
+    const hostname = entrada[1].hostname;
+    if (!hostname) {
+      sinEquipo.push(entrada);
+      continue;
+    }
+    const lista = porHostname.get(hostname) ?? [];
+    lista.push(entrada);
+    porHostname.set(hostname, lista);
+  }
+
+  const gruposMultiples: Array<[string, Array<[string, EstadoSesion]>]> = [];
+  const individuales: Array<[string, EstadoSesion]> = [...sinEquipo];
+  for (const [hostname, lista] of porHostname) {
+    if (lista.length > 1) {
+      gruposMultiples.push([hostname, lista.sort((a, b) => a[1].ultima_conexion.localeCompare(b[1].ultima_conexion))]);
+    } else {
+      individuales.push(lista[0]);
+    }
   }
 
   if (listaOrdenada.length === 0) {
@@ -137,7 +157,78 @@ export function LiveGrid({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {listaOrdenada.map(([sesionId, sesion]) => {
+      {gruposMultiples.map(([hostname, lista]) => {
+        const conectado = lista.some(
+          ([, s]) => ahora - new Date(s.ultima_conexion).getTime() < UMBRAL_DESCONEXION_MS,
+        );
+        const sospechoso = lista.some(([, s]) => {
+          const coincidenciasUrl = detectarCoincidencias(s.ultima_url, palabrasClave);
+          const coincidenciasApps = s.ultimas_apps.flatMap((app) => detectarCoincidencias(app, palabrasClave));
+          return coincidenciasUrl.length > 0 || coincidenciasApps.length > 0;
+        });
+        const masReciente = [...lista].sort((a, b) =>
+          b[1].ultima_conexion.localeCompare(a[1].ultima_conexion),
+        )[0][1];
+        const urlMiniatura = masReciente.ultima_captura_url
+          ? urlsFirmadas.get(masReciente.ultima_captura_url)
+          : null;
+
+        return (
+          <div
+            key={hostname}
+            className="overflow-hidden rounded-lg border-2 border-accent/40 bg-surface"
+          >
+            <div className="flex h-32 items-center justify-center bg-surface-raised">
+              {urlMiniatura ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={urlMiniatura} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-xs text-foreground-muted/60">Sin captura todavía</span>
+              )}
+            </div>
+            <div className="p-3">
+              <div className="flex items-center gap-2">
+                <span className={"h-2.5 w-2.5 rounded-full " + (conectado ? "bg-green-500" : "bg-blood-strong")} />
+                <span className="font-medium text-foreground">Equipo: {hostname}</span>
+                {sospechoso && (
+                  <span className="rounded-full bg-blood-strong/15 px-2 py-0.5 text-xs font-medium text-blood-strong">
+                    Alerta
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs font-medium text-accent">
+                ⚠ {lista.length} conexiones distintas — probable desconexión/reconexión
+              </p>
+              <ul className="mt-2 space-y-1">
+                {lista.map(([sesionId, s]) => {
+                  const estaConectado = ahora - new Date(s.ultima_conexion).getTime() < UMBRAL_DESCONEXION_MS;
+                  return (
+                    <li key={sesionId} className="flex items-center justify-between gap-2 text-xs">
+                      <Link
+                        href={`/examen/${examenId}/alumno/${sesionId}`}
+                        className="truncate text-foreground hover:text-accent"
+                      >
+                        {s.nombre_alumno}
+                      </Link>
+                      <span className="shrink-0 text-foreground-muted">
+                        {estaConectado ? "conectado" : `últ. vez ${formatearHora(s.ultima_conexion)}`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Link
+                href={`/examen/${examenId}/equipo/${encodeURIComponent(hostname)}`}
+                className="mt-2 inline-block text-xs text-accent hover:underline"
+              >
+                Ver línea de tiempo combinada de este equipo →
+              </Link>
+            </div>
+          </div>
+        );
+      })}
+
+      {individuales.map(([sesionId, sesion]) => {
         const conectado = ahora - new Date(sesion.ultima_conexion).getTime() < UMBRAL_DESCONEXION_MS;
         const coincidenciasUrl = detectarCoincidencias(sesion.ultima_url, palabrasClave);
         const coincidenciasApps = sesion.ultimas_apps.flatMap((app) =>
@@ -145,9 +236,6 @@ export function LiveGrid({
         );
         const sospechoso = coincidenciasUrl.length > 0 || coincidenciasApps.length > 0;
         const urlMiniatura = sesion.ultima_captura_url ? urlsFirmadas.get(sesion.ultima_captura_url) : null;
-        const otrosNombresMismoEquipo = (
-          (sesion.hostname && nombresPorHostname.get(sesion.hostname)) || []
-        ).filter((nombre) => nombre !== sesion.nombre_alumno);
 
         return (
           <Link
@@ -177,11 +265,6 @@ export function LiveGrid({
                 <p className="mt-0.5 truncate text-[11px] text-foreground-muted/70">Equipo: {sesion.hostname}</p>
               )}
               <p className="mt-1 truncate text-xs text-foreground-muted">{sesion.ultima_url ?? "Sin URL registrada"}</p>
-              {otrosNombresMismoEquipo.length > 0 && (
-                <p className="mt-1 text-xs font-medium text-accent">
-                  ⚠ Mismo equipo que: {otrosNombresMismoEquipo.join(", ")}
-                </p>
-              )}
             </div>
           </Link>
         );
