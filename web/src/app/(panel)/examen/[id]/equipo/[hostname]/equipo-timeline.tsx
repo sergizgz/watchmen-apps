@@ -145,7 +145,7 @@ export function EquipoTimeline({
               <div className="flex gap-4 rounded-lg border border-border-subtle bg-surface p-4">
                 <div className="w-24 shrink-0 text-xs text-foreground-muted">{formatearHora(entrada.timestamp)}</div>
 
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-foreground">{entrada.url_activa ?? "Sin URL registrada"}</p>
                   {entrada.alertas.length > 0 && (
                     <p className="mt-1 text-xs font-medium text-blood-strong">Alerta: {entrada.alertas.join(", ")}</p>
