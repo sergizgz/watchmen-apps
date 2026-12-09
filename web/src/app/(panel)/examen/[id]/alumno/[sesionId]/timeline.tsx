@@ -108,31 +108,32 @@ export function Timeline({
 
   return (
     <div>
-      <div className="mb-6 rounded-lg border border-gray-200 bg-white p-5">
+      <div className="mb-6 rounded-lg border border-border-subtle bg-surface p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-gray-900">{nombreAlumno}</h1>
-            <p className="text-sm text-gray-500">
+            <h1 className="font-display text-xl uppercase tracking-wide text-foreground">{nombreAlumno}</h1>
+            <p className="text-sm text-foreground-muted">
               {examenTitulo} · Equipo: {hostname ?? "desconocido"}
             </p>
           </div>
           <button
             type="button"
             onClick={() => exportarPdf({ examenTitulo, nombreAlumno, hostname, appsDistintas, alertasTotales, entradas })}
-            className="shrink-0 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
           >
             Exportar PDF
           </button>
         </div>
 
         {alertasTotales.length > 0 && (
-          <div className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+          <div className="mt-4 rounded-md bg-blood-strong/15 p-3 text-sm text-blood-strong">
             <strong>Alertas detectadas:</strong> {alertasTotales.join(", ")}
           </div>
         )}
 
-        <div className="mt-4 text-sm text-gray-600">
-          <strong>Aplicaciones distintas usadas:</strong> {appsDistintas.join(", ") || "Ninguna registrada"}
+        <div className="mt-4 text-sm text-foreground-muted">
+          <strong className="text-foreground">Aplicaciones distintas usadas:</strong>{" "}
+          {appsDistintas.join(", ") || "Ninguna registrada"}
         </div>
       </div>
 
@@ -140,19 +141,19 @@ export function Timeline({
         {entradas.map((entrada, indice) => {
           const expandida = expandidas.has(indice);
           return (
-            <li key={indice} className="flex gap-4 rounded-lg border border-gray-200 bg-white p-4">
-              <div className="w-24 shrink-0 text-xs text-gray-500">{formatearHora(entrada.timestamp)}</div>
+            <li key={indice} className="flex gap-4 rounded-lg border border-border-subtle bg-surface p-4">
+              <div className="w-24 shrink-0 text-xs text-foreground-muted">{formatearHora(entrada.timestamp)}</div>
 
               <div className="flex-1">
-                <p className="truncate text-sm text-gray-900">{entrada.url_activa ?? "Sin URL registrada"}</p>
+                <p className="truncate text-sm text-foreground">{entrada.url_activa ?? "Sin URL registrada"}</p>
                 {entrada.alertas.length > 0 && (
-                  <p className="mt-1 text-xs font-medium text-amber-700">
+                  <p className="mt-1 text-xs font-medium text-blood-strong">
                     Alerta: {entrada.alertas.join(", ")}
                   </p>
                 )}
                 <button
                   type="button"
-                  className="mt-1 text-xs text-blue-600 hover:underline"
+                  className="mt-1 text-xs text-accent hover:underline"
                   onClick={() =>
                     setExpandidas((anterior) => {
                       const copia = new Set(anterior);
@@ -168,7 +169,7 @@ export function Timeline({
                   {expandida ? "Ocultar apps abiertas" : `Ver apps abiertas (${entrada.apps_abiertas.length})`}
                 </button>
                 {expandida && (
-                  <ul className="mt-2 list-inside list-disc text-xs text-gray-600">
+                  <ul className="mt-2 list-inside list-disc text-xs text-foreground-muted">
                     {entrada.apps_abiertas.map((app, i) => (
                       <li key={i}>{app}</li>
                     ))}
@@ -181,7 +182,7 @@ export function Timeline({
                 <img
                   src={entrada.captura_url}
                   alt="Captura de pantalla"
-                  className="h-16 w-24 shrink-0 cursor-pointer rounded border border-gray-200 object-cover"
+                  className="h-16 w-24 shrink-0 cursor-pointer rounded border border-border-subtle object-cover"
                   onClick={() => setEntradaAmpliada(entrada)}
                 />
               )}

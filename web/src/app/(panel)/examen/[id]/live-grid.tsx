@@ -122,7 +122,7 @@ export function LiveGrid({
   );
 
   if (listaOrdenada.length === 0) {
-    return <p className="text-sm text-gray-500">Todavía no se ha conectado ningún alumno.</p>;
+    return <p className="text-sm text-foreground-muted">Todavía no se ha conectado ningún alumno.</p>;
   }
 
   return (
@@ -140,27 +140,27 @@ export function LiveGrid({
           <Link
             key={sesionId}
             href={`/examen/${examenId}/alumno/${sesionId}`}
-            className="block overflow-hidden rounded-lg border border-gray-200 bg-white hover:shadow-md"
+            className="block overflow-hidden rounded-lg border border-border-subtle bg-surface hover:border-accent"
           >
-            <div className="flex h-32 items-center justify-center bg-gray-100">
+            <div className="flex h-32 items-center justify-center bg-surface-raised">
               {urlMiniatura ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={urlMiniatura} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="text-xs text-gray-400">Sin captura todavía</span>
+                <span className="text-xs text-foreground-muted/60">Sin captura todavía</span>
               )}
             </div>
             <div className="p-3">
               <div className="flex items-center gap-2">
-                <span className={"h-2.5 w-2.5 rounded-full " + (conectado ? "bg-green-500" : "bg-red-500")} />
-                <span className="font-medium text-gray-900">{sesion.nombre_alumno}</span>
+                <span className={"h-2.5 w-2.5 rounded-full " + (conectado ? "bg-green-500" : "bg-blood-strong")} />
+                <span className="font-medium text-foreground">{sesion.nombre_alumno}</span>
                 {sospechoso && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                  <span className="rounded-full bg-blood-strong/15 px-2 py-0.5 text-xs font-medium text-blood-strong">
                     Alerta
                   </span>
                 )}
               </div>
-              <p className="mt-1 truncate text-xs text-gray-500">{sesion.ultima_url ?? "Sin URL registrada"}</p>
+              <p className="mt-1 truncate text-xs text-foreground-muted">{sesion.ultima_url ?? "Sin URL registrada"}</p>
             </div>
           </Link>
         );

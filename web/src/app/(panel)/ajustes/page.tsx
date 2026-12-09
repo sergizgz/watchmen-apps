@@ -14,25 +14,25 @@ export default async function AjustesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold text-gray-900">Ajustes</h1>
+      <h1 className="font-display text-xl uppercase tracking-wide text-foreground">Ajustes</h1>
 
-      <section className="rounded-lg border border-gray-200 bg-white p-5">
-        <h2 className="mb-2 font-semibold text-gray-900">Palabras clave fijas</h2>
-        <p className="mb-3 text-sm text-gray-500">
+      <section className="rounded-lg border border-border-subtle bg-surface p-5">
+        <h2 className="mb-2 font-semibold text-foreground">Palabras clave fijas</h2>
+        <p className="mb-3 text-sm text-foreground-muted">
           Se vigilan en todos tus exámenes automáticamente, no se pueden quitar.
         </p>
         <div className="flex flex-wrap gap-2">
           {PALABRAS_CLAVE_FIJAS.map((palabra) => (
-            <span key={palabra} className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">
+            <span key={palabra} className="rounded-full bg-surface-raised px-3 py-1 text-sm text-foreground-muted">
               {palabra}
             </span>
           ))}
         </div>
       </section>
 
-      <section className="rounded-lg border border-gray-200 bg-white p-5">
-        <h2 className="mb-2 font-semibold text-gray-900">Tus palabras clave adicionales</h2>
-        <p className="mb-3 text-sm text-gray-500">
+      <section className="rounded-lg border border-border-subtle bg-surface p-5">
+        <h2 className="mb-2 font-semibold text-foreground">Tus palabras clave adicionales</h2>
+        <p className="mb-3 text-sm text-foreground-muted">
           Se aplican a todos los exámenes que crees a partir de ahora.
         </p>
 
@@ -41,11 +41,11 @@ export default async function AjustesPage() {
             name="palabra"
             required
             placeholder="Añadir palabra clave..."
-            className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            className="flex-1 rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted/60 focus:border-accent focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
           >
             Añadir
           </button>
@@ -53,16 +53,16 @@ export default async function AjustesPage() {
 
         <div className="flex flex-wrap gap-2">
           {(palabras ?? []).length === 0 && (
-            <p className="text-sm text-gray-400">Todavía no has añadido ninguna.</p>
+            <p className="text-sm text-foreground-muted/60">Todavía no has añadido ninguna.</p>
           )}
           {(palabras ?? []).map((p) => (
             <form key={p.id} action={eliminarPalabraClave.bind(null, p.id)}>
               <button
                 type="submit"
-                className="flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700 hover:bg-blue-100"
+                className="flex items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-sm text-accent hover:bg-accent/20"
                 title="Quitar"
               >
-                {p.palabra} <span className="text-blue-400">×</span>
+                {p.palabra} <span className="text-accent/60">×</span>
               </button>
             </form>
           ))}

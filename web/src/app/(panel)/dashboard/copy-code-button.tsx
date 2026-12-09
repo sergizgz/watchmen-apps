@@ -13,7 +13,7 @@ export function CopyCodeButton({ codigo }: { codigo: string }) {
         setCopiado(true);
         setTimeout(() => setCopiado(false), 1500);
       }}
-      className="font-mono text-2xl font-bold tracking-widest text-blue-700 hover:text-blue-900"
+      className="font-mono text-2xl font-bold tracking-widest text-accent hover:text-accent-strong"
       title="Copiar código"
     >
       {codigo} {copiado ? "✓" : "⧉"}

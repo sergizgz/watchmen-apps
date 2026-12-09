@@ -13,18 +13,20 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="rounded-lg border border-gray-200 bg-white p-5">
-        <h2 className="mb-3 font-semibold text-gray-900">Crear nuevo examen</h2>
+      <section className="rounded-lg border border-border-subtle bg-surface p-5">
+        <h2 className="mb-3 font-display text-lg uppercase tracking-wide text-foreground">
+          Crear nuevo examen
+        </h2>
         <form action={crearExamen} className="flex gap-2">
           <input
             name="titulo"
             required
             placeholder="Título del examen (ej. Examen Redes 2º DAM)"
-            className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            className="flex-1 rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted/60 focus:border-accent focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0b0c] hover:bg-accent-strong"
           >
             Crear
           </button>
@@ -33,7 +35,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-4">
         {(examenes ?? []).length === 0 && (
-          <p className="text-sm text-gray-500">Todavía no has creado ningún examen.</p>
+          <p className="text-sm text-foreground-muted">Todavía no has creado ningún examen.</p>
         )}
 
         {(examenes ?? []).map((examen) => {
@@ -44,21 +46,23 @@ export default async function DashboardPage() {
           return (
             <div
               key={examen.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-white p-5"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface p-5"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-gray-900">{examen.titulo}</h3>
+                  <h3 className="font-display text-lg text-foreground">{examen.titulo}</h3>
                   <span
                     className={
                       "rounded-full px-2 py-0.5 text-xs font-medium " +
-                      (examen.activo ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600")
+                      (examen.activo
+                        ? "bg-accent/15 text-accent"
+                        : "bg-foreground-muted/15 text-foreground-muted")
                     }
                   >
                     {examen.activo ? "Activo" : "Finalizado"}
                   </span>
                 </div>
-                <p className="text-sm text-gray-500">{numAlumnos} alumno(s) conectado(s)</p>
+                <p className="text-sm text-foreground-muted">{numAlumnos} alumno(s) conectado(s)</p>
                 <div className="mt-1">
                   <CopyCodeButton codigo={examen.codigo_acceso} />
                 </div>
@@ -67,7 +71,7 @@ export default async function DashboardPage() {
               <div className="flex items-center gap-2">
                 <Link
                   href={`/examen/${examen.id}`}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
                 >
                   Entrar a monitorizar
                 </Link>
@@ -76,7 +80,7 @@ export default async function DashboardPage() {
                   <form action={finalizarExamen.bind(null, examen.id)}>
                     <ConfirmSubmitButton
                       mensaje="¿Finalizar este examen? Los clientes de los alumnos se cerrarán."
-                      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+                      className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm font-medium text-accent hover:bg-accent/20"
                     >
                       Finalizar examen
                     </ConfirmSubmitButton>
@@ -86,7 +90,7 @@ export default async function DashboardPage() {
                 <form action={eliminarDatosExamen.bind(null, examen.id)}>
                   <ConfirmSubmitButton
                     mensaje="¿Eliminar TODOS los datos de este examen (sesiones, registros y capturas)? Esta acción no se puede deshacer."
-                    className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+                    className="rounded-md border border-blood-strong/40 bg-blood-strong/10 px-3 py-2 text-sm font-medium text-blood-strong hover:bg-blood-strong/20"
                   >
                     Eliminar datos
                   </ConfirmSubmitButton>

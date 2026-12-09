@@ -61,9 +61,9 @@ export default async function ExamenPage({ params }: { params: Promise<{ id: str
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">{examen.titulo}</h1>
-          <p className="text-sm text-gray-500">
-            Código: <span className="font-mono font-semibold">{examen.codigo_acceso}</span>
+          <h1 className="font-display text-xl uppercase tracking-wide text-foreground">{examen.titulo}</h1>
+          <p className="text-sm text-foreground-muted">
+            Código: <span className="font-mono font-semibold text-accent">{examen.codigo_acceso}</span>
             {" · "}
             {examen.activo ? "Activo" : "Finalizado"}
           </p>
