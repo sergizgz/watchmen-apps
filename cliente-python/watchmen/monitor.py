@@ -1,14 +1,22 @@
-"""Bucle en segundo plano. Cada INTERVALO_SEGUNDOS captura datos en local y
-manda un ping ligero (para que el profesor vea la conexion al segundo);
-cada MUESTRAS_POR_LOTE ciclos, manda agrupadas las capturas de ese minuto
-(URL + apps + pantalla) en una sola peticion. Vive en su propio hilo para no
-bloquear la interfaz ni el icono de la bandeja."""
+"""Bucle en segundo plano. Cada INTERVALO_SEGUNDOS se registran URL y apps
+abiertas (sin limite: esto no cambia aunque no haya foto nueva) y se manda un
+ping ligero (para que el profesor vea la conexion al segundo). La foto de
+pantalla en si se limita a INTERVALO_MINIMO_CAPTURA_PANTALLA como maximo: un
+alumno cambia de ventana constantemente durante un examen sin que eso sea
+nada sospechoso, asi que "cualquier cambio" no sirve como motivo para saltarse
+el limite. La unica excepcion es que la URL o alguna app coincida con una
+palabra clave sospechosa (las del profesor del examen): en ese caso si vale
+la pena una foto inmediata, sin esperar al proximo ciclo de 60s. Cada
+MUESTRAS_POR_LOTE ciclos se manda agrupado todo lo anterior en una sola
+peticion. Vive en su propio hilo para no bloquear la interfaz ni el icono de
+la bandeja."""
 
 from __future__ import annotations
 
 import base64
 import logging
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Callable
 
@@ -21,15 +29,34 @@ from watchmen.captura import (
     listar_ventanas_abiertas,
     obtener_url_navegador_activo,
 )
-from watchmen.config import INTERVALO_SEGUNDOS, MUESTRAS_POR_LOTE
+from watchmen.config import (
+    INTERVALO_MINIMO_CAPTURA_PANTALLA,
+    INTERVALO_SEGUNDOS,
+    MUESTRAS_POR_LOTE,
+)
+
+
+def _coincide_palabra_clave(texto: str | None, palabras_clave: list[str]) -> bool:
+    if not texto:
+        return False
+    texto_normalizado = texto.lower()
+    return any(palabra.lower() in texto_normalizado for palabra in palabras_clave)
 
 
 class MonitorExamen:
-    def __init__(self, base_url: str, sesion_id: str, on_finalizado: Callable[[], None]):
+    def __init__(
+        self,
+        base_url: str,
+        sesion_id: str,
+        palabras_clave: list[str],
+        on_finalizado: Callable[[], None],
+    ):
         self.base_url = base_url
         self.sesion_id = sesion_id
+        self.palabras_clave = palabras_clave
         self.on_finalizado = on_finalizado
         self._hash_ultima_captura: str | None = None
+        self._ultima_captura_pantalla: float | None = None
         self._detener = threading.Event()
         self._hilo: threading.Thread | None = None
 
@@ -69,15 +96,33 @@ class MonitorExamen:
         url_activa = obtener_url_navegador_activo()
         apps_abiertas = listar_ventanas_abiertas()
 
+        # La URL/apps se registran siempre cada ciclo (10s), sin limite: un
+        # cambio de pantalla a algo con palabra clave queda registrado aqui
+        # sin depender de si hay foto o no. La foto en si se limita a
+        # INTERVALO_MINIMO_CAPTURA_PANTALLA, salvo que haya un motivo real
+        # (palabra clave sospechosa) para saltarselo.
+        hay_alerta = _coincide_palabra_clave(url_activa, self.palabras_clave) or any(
+            _coincide_palabra_clave(app, self.palabras_clave) for app in apps_abiertas
+        )
+
+        ahora = time.monotonic()
+        debe_intentar_captura = (
+            hay_alerta
+            or self._ultima_captura_pantalla is None
+            or ahora - self._ultima_captura_pantalla >= INTERVALO_MINIMO_CAPTURA_PANTALLA
+        )
+
         captura_base64 = None
-        try:
-            jpeg = capturar_pantalla_jpeg()
-            hash_actual = hash_md5(jpeg)
-            if hash_actual != self._hash_ultima_captura:
-                captura_base64 = base64.b64encode(jpeg).decode("ascii")
-                self._hash_ultima_captura = hash_actual
-        except Exception:
-            pass  # si falla la captura, se sigue registrando el resto de datos
+        if debe_intentar_captura:
+            try:
+                jpeg = capturar_pantalla_jpeg()
+                hash_actual = hash_md5(jpeg)
+                if hash_actual != self._hash_ultima_captura:
+                    captura_base64 = base64.b64encode(jpeg).decode("ascii")
+                    self._hash_ultima_captura = hash_actual
+                self._ultima_captura_pantalla = ahora
+            except Exception:
+                pass  # si falla la captura, se sigue registrando el resto de datos
 
         return {
             "timestamp": datetime.now(timezone.utc).isoformat(),

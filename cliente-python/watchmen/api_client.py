@@ -41,14 +41,19 @@ def validar_examen(base_url: str, codigo_acceso: str) -> str:
     return datos["examen_id"]
 
 
-def iniciar_sesion(base_url: str, examen_id: str, nombre_alumno: str, hostname: str) -> str:
-    """Devuelve el sesion_id (reutilizado si el alumno ya estaba conectado)."""
+def iniciar_sesion(
+    base_url: str, examen_id: str, nombre_alumno: str, hostname: str
+) -> tuple[str, list[str]]:
+    """Devuelve (sesion_id, palabras_clave) -- sesion_id se reutiliza si el
+    alumno ya estaba conectado. Las palabras clave son las del profesor del
+    examen (fijas + las suyas personalizadas) y se usan para decidir cuando
+    vale la pena forzar una captura de pantalla fuera de turno."""
     datos = _post(
         base_url,
         "/api/sesion/iniciar",
         {"examen_id": examen_id, "nombre_alumno": nombre_alumno, "hostname": hostname},
     )
-    return datos["sesion_id"]
+    return datos["sesion_id"], list(datos.get("palabras_clave") or [])
 
 
 def ping_sesion(base_url: str, sesion_id: str) -> bool:

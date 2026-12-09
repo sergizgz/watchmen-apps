@@ -39,23 +39,27 @@ def _manejar_comenzar(ventana: PantallaInicio, nombre: str, codigo: str) -> None
     def trabajo() -> None:
         try:
             examen_id = validar_examen(API_BASE_URL, codigo)
-            sesion_id = iniciar_sesion(API_BASE_URL, examen_id, nombre, socket.gethostname())
+            sesion_id, palabras_clave = iniciar_sesion(
+                API_BASE_URL, examen_id, nombre, socket.gethostname()
+            )
         except ErrorAPI as error:
             ventana.after(0, lambda: ventana.mostrar_error(str(error)))
             return
 
-        ventana.after(0, lambda: _iniciar_monitorizacion(ventana, sesion_id))
+        ventana.after(0, lambda: _iniciar_monitorizacion(ventana, sesion_id, palabras_clave))
 
     threading.Thread(target=hilo_con_registro(trabajo), daemon=True).start()
 
 
-def _iniciar_monitorizacion(ventana: PantallaInicio, sesion_id: str) -> None:
+def _iniciar_monitorizacion(
+    ventana: PantallaInicio, sesion_id: str, palabras_clave: list[str]
+) -> None:
     ventana.withdraw()  # la ventana sigue viva (hace falta su mainloop), solo se oculta
 
     def al_finalizar() -> None:
         ventana.after(0, lambda: _avisar_fin_y_salir(icono))
 
-    monitor = MonitorExamen(API_BASE_URL, sesion_id, on_finalizado=al_finalizar)
+    monitor = MonitorExamen(API_BASE_URL, sesion_id, palabras_clave, on_finalizado=al_finalizar)
     monitor.iniciar()
 
     icono = IconoBandeja(on_salir=lambda icon, item: _salir(monitor, icono, sesion_id))

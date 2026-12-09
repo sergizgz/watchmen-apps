@@ -19,6 +19,13 @@ NAVEGADORES_SOPORTADOS = {"chrome.exe", "msedge.exe", "firefox.exe"}
 ANCHO_MAXIMO_CAPTURA = 1280
 CALIDAD_JPEG = 35
 
+# Aunque la URL/apps se registran cada INTERVALO_SEGUNDOS, la captura de
+# pantalla en si solo se vuelve a intentar como maximo cada este tiempo (y
+# ademas solo se sube si cambio respecto a la anterior). Con varios
+# profesores compartiendo el mismo almacenamiento gratuito, esto evita que
+# un examen largo con una pantalla muy activa agote la cuota.
+INTERVALO_MINIMO_CAPTURA_PANTALLA = 60
+
 TEXTO_AVISO = (
     "Este examen esta supervisado. Mientras este programa se ejecute se "
     "registrara, cada 10 segundos:\n\n"

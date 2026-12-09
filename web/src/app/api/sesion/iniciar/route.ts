@@ -1,5 +1,6 @@
 import { getAdminClient } from "@/lib/supabase/admin";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
+import { PALABRAS_CLAVE_FIJAS } from "@/lib/palabras-clave";
 
 export async function POST(request: Request) {
   if (isRateLimited(`sesion:${clientIp(request)}`, 60, 60_000)) {
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
 
   const { data: examen, error: examenError } = await supabase
     .from("examenes")
-    .select("id, activo")
+    .select("id, activo, profesor_id")
     .eq("id", examenId)
     .maybeSingle();
 
@@ -53,5 +54,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "No se pudo iniciar la sesion" }, { status: 500 });
   }
 
-  return Response.json({ sesion_id: sesion.id });
+  const { data: personalizadas } = await supabase
+    .from("palabras_clave_personalizadas")
+    .select("palabra")
+    .eq("profesor_id", examen.profesor_id);
+
+  const palabrasClave = [
+    ...PALABRAS_CLAVE_FIJAS,
+    ...(personalizadas ?? []).map((fila) => fila.palabra),
+  ];
+
+  return Response.json({ sesion_id: sesion.id, palabras_clave: palabrasClave });
 }
