@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { jsPDF } from "jspdf";
+import { ConstructorInforme } from "@/lib/pdf-informe";
+import { GaleriaCapturas } from "../../../galeria-capturas";
 
 export type EntradaEquipo = {
   nombre_alumno: string;
@@ -29,55 +30,30 @@ function exportarPdf(datos: {
   nombresDistintos: string[];
   entradas: EntradaEquipo[];
 }) {
-  const doc = new jsPDF();
-  let y = 15;
-  const salto = (lineas = 1) => {
-    y += 6 * lineas;
-    if (y > 280) {
-      doc.addPage();
-      y = 15;
-    }
-  };
+  const informe = new ConstructorInforme();
+  informe.titulo("Informe Watchmen · Equipo");
 
-  doc.setFontSize(16);
-  doc.text("Informe Watchmen - equipo", 14, y);
-  salto(1.5);
+  informe.campo("Examen", datos.examenTitulo);
+  informe.campo("Equipo", datos.hostname);
+  informe.campo("Nombres distintos usados", datos.nombresDistintos.join(", "));
+  informe.espacio(2);
 
-  doc.setFontSize(11);
-  doc.text(`Examen: ${datos.examenTitulo}`, 14, y);
-  salto();
-  doc.text(`Equipo: ${datos.hostname}`, 14, y);
-  salto();
-  doc.text(`Nombres distintos usados: ${datos.nombresDistintos.join(", ")}`, 14, y, { maxWidth: 180 });
-  salto();
-  doc.text(`Generado: ${new Date().toLocaleString("es-ES")}`, 14, y);
-  salto(1.5);
-
-  doc.setFontSize(12);
-  doc.text("Linea de tiempo combinada:", 14, y);
-  salto(1.5);
-
-  doc.setFontSize(9);
+  informe.subtitulo("Linea de tiempo combinada");
   let nombreAnterior: string | null = null;
   for (const entrada of datos.entradas) {
-    if (entrada.nombre_alumno !== nombreAnterior) {
-      doc.text(`--- Conectado como "${entrada.nombre_alumno}" ---`, 14, y);
-      salto();
-      nombreAnterior = entrada.nombre_alumno;
-    }
-    const marca = entrada.alertas.length > 0 ? " [ALERTA]" : "";
-    doc.text(`${formatearHora(entrada.timestamp)}${marca}`, 14, y);
-    salto();
-    doc.text(`URL: ${entrada.url_activa ?? "-"}`, 18, y, { maxWidth: 170 });
-    salto();
-    if (entrada.apps_abiertas.length > 0) {
-      doc.text(`Apps: ${entrada.apps_abiertas.join(", ")}`, 18, y, { maxWidth: 170 });
-      salto();
-    }
-    salto(0.5);
+    const cambioDeNombre = entrada.nombre_alumno !== nombreAnterior;
+    nombreAnterior = entrada.nombre_alumno;
+    informe.entradaTimeline({
+      hora: formatearHora(entrada.timestamp),
+      url: entrada.url_activa,
+      apps: entrada.apps_abiertas,
+      hayAlerta: entrada.alertas.length > 0,
+      cabecera: cambioDeNombre ? `Conectado como "${entrada.nombre_alumno}"` : undefined,
+    });
   }
 
-  doc.save(`watchmen-equipo-${datos.hostname.replace(/\s+/g, "_")}.pdf`);
+  informe.piePagina(new Date().toLocaleString("es-ES"));
+  informe.guardar(`watchmen-equipo-${datos.hostname.replace(/\s+/g, "_")}.pdf`);
 }
 
 export function EquipoTimeline({
@@ -106,13 +82,16 @@ export function EquipoTimeline({
               {examenTitulo} · Nombres distintos usados: {nombresDistintos.join(", ")}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => exportarPdf({ examenTitulo, hostname, nombresDistintos, entradas })}
-            className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
-          >
-            Exportar PDF
-          </button>
+          <div className="flex shrink-0 gap-2">
+            <GaleriaCapturas entradas={entradas} />
+            <button
+              type="button"
+              onClick={() => exportarPdf({ examenTitulo, hostname, nombresDistintos, entradas })}
+              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
+            >
+              Exportar PDF
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 rounded-md bg-accent/10 p-3 text-sm text-accent">

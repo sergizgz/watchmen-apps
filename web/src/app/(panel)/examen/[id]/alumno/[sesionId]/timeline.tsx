@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { jsPDF } from "jspdf";
+import { ConstructorInforme } from "@/lib/pdf-informe";
+import { GaleriaCapturas } from "../../../galeria-capturas";
 
 export type EntradaTimeline = {
   timestamp: string;
@@ -30,63 +31,37 @@ function exportarPdf(datos: {
   alertasTotales: string[];
   entradas: EntradaTimeline[];
 }) {
-  const doc = new jsPDF();
-  let y = 15;
-  const salto = (lineas = 1) => {
-    y += 6 * lineas;
-    if (y > 280) {
-      doc.addPage();
-      y = 15;
-    }
-  };
+  const informe = new ConstructorInforme();
+  informe.titulo("Informe Watchmen");
 
-  doc.setFontSize(16);
-  doc.text("Informe Watchmen", 14, y);
-  salto(1.5);
+  informe.campo("Examen", datos.examenTitulo);
+  informe.campo("Alumno", datos.nombreAlumno);
+  informe.campo("Equipo", datos.hostname ?? "desconocido");
+  informe.espacio(2);
 
-  doc.setFontSize(11);
-  doc.text(`Examen: ${datos.examenTitulo}`, 14, y);
-  salto();
-  doc.text(`Alumno: ${datos.nombreAlumno}`, 14, y);
-  salto();
-  doc.text(`Equipo: ${datos.hostname ?? "desconocido"}`, 14, y);
-  salto();
-  doc.text(`Generado: ${new Date().toLocaleString("es-ES")}`, 14, y);
-  salto(1.5);
+  informe.subtitulo("Aplicaciones distintas detectadas");
+  informe.parrafo(datos.appsDistintas.join(", ") || "Ninguna registrada");
+  informe.espacio(4);
 
-  doc.setFontSize(12);
-  doc.text("Aplicaciones distintas detectadas:", 14, y);
-  salto();
-  doc.setFontSize(10);
-  doc.text(datos.appsDistintas.join(", ") || "Ninguna registrada", 14, y, { maxWidth: 180 });
-  salto(1.5);
+  informe.subtitulo("Alertas (palabras clave detectadas)");
+  informe.parrafo(datos.alertasTotales.join(", ") || "Ninguna", {
+    color: datos.alertasTotales.length > 0 ? [178, 34, 34] : undefined,
+    negrita: datos.alertasTotales.length > 0,
+  });
+  informe.espacio(4);
 
-  doc.setFontSize(12);
-  doc.text("Alertas (palabras clave detectadas):", 14, y);
-  salto();
-  doc.setFontSize(10);
-  doc.text(datos.alertasTotales.join(", ") || "Ninguna", 14, y, { maxWidth: 180 });
-  salto(1.5);
-
-  doc.setFontSize(12);
-  doc.text("Linea de tiempo:", 14, y);
-  salto(1.5);
-
-  doc.setFontSize(9);
+  informe.subtitulo("Linea de tiempo");
   for (const entrada of datos.entradas) {
-    const marca = entrada.alertas.length > 0 ? " [ALERTA]" : "";
-    doc.text(`${formatearHora(entrada.timestamp)}${marca}`, 14, y);
-    salto();
-    doc.text(`URL: ${entrada.url_activa ?? "-"}`, 18, y, { maxWidth: 170 });
-    salto();
-    if (entrada.apps_abiertas.length > 0) {
-      doc.text(`Apps: ${entrada.apps_abiertas.join(", ")}`, 18, y, { maxWidth: 170 });
-      salto();
-    }
-    salto(0.5);
+    informe.entradaTimeline({
+      hora: formatearHora(entrada.timestamp),
+      url: entrada.url_activa,
+      apps: entrada.apps_abiertas,
+      hayAlerta: entrada.alertas.length > 0,
+    });
   }
 
-  doc.save(`watchmen-${datos.nombreAlumno.replace(/\s+/g, "_")}.pdf`);
+  informe.piePagina(new Date().toLocaleString("es-ES"));
+  informe.guardar(`watchmen-${datos.nombreAlumno.replace(/\s+/g, "_")}.pdf`);
 }
 
 export function Timeline({
@@ -119,13 +94,16 @@ export function Timeline({
               {examenTitulo} · Equipo: {hostname ?? "desconocido"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => exportarPdf({ examenTitulo, nombreAlumno, hostname, appsDistintas, alertasTotales, entradas })}
-            className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
-          >
-            Exportar PDF
-          </button>
+          <div className="flex shrink-0 gap-2">
+            <GaleriaCapturas entradas={entradas} />
+            <button
+              type="button"
+              onClick={() => exportarPdf({ examenTitulo, nombreAlumno, hostname, appsDistintas, alertasTotales, entradas })}
+              className="shrink-0 rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground hover:border-accent hover:text-accent"
+            >
+              Exportar PDF
+            </button>
+          </div>
         </div>
 
         {desconectadoEn && (
