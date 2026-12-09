@@ -121,6 +121,16 @@ export function LiveGrid({
     a[1].nombre_alumno.localeCompare(b[1].nombre_alumno),
   );
 
+  // Agrupa por hostname para detectar reconexiones con el nombre mal escrito:
+  // el mismo equipo apareciendo bajo dos nombres de alumno distintos.
+  const nombresPorHostname = new Map<string, string[]>();
+  for (const [, sesion] of listaOrdenada) {
+    if (!sesion.hostname) continue;
+    const lista = nombresPorHostname.get(sesion.hostname) ?? [];
+    lista.push(sesion.nombre_alumno);
+    nombresPorHostname.set(sesion.hostname, lista);
+  }
+
   if (listaOrdenada.length === 0) {
     return <p className="text-sm text-foreground-muted">Todavía no se ha conectado ningún alumno.</p>;
   }
@@ -135,6 +145,9 @@ export function LiveGrid({
         );
         const sospechoso = coincidenciasUrl.length > 0 || coincidenciasApps.length > 0;
         const urlMiniatura = sesion.ultima_captura_url ? urlsFirmadas.get(sesion.ultima_captura_url) : null;
+        const otrosNombresMismoEquipo = (
+          (sesion.hostname && nombresPorHostname.get(sesion.hostname)) || []
+        ).filter((nombre) => nombre !== sesion.nombre_alumno);
 
         return (
           <Link
@@ -160,7 +173,15 @@ export function LiveGrid({
                   </span>
                 )}
               </div>
+              {sesion.hostname && (
+                <p className="mt-0.5 truncate text-[11px] text-foreground-muted/70">Equipo: {sesion.hostname}</p>
+              )}
               <p className="mt-1 truncate text-xs text-foreground-muted">{sesion.ultima_url ?? "Sin URL registrada"}</p>
+              {otrosNombresMismoEquipo.length > 0 && (
+                <p className="mt-1 text-xs font-medium text-accent">
+                  ⚠ Mismo equipo que: {otrosNombresMismoEquipo.join(", ")}
+                </p>
+              )}
             </div>
           </Link>
         );
