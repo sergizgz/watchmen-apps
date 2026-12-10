@@ -13,10 +13,15 @@ hilo para no bloquear la interfaz ni el icono de la bandeja.
 
 Si el examen tiene "permite_sin_conexion" activado, ademas de reintentar en
 memoria cada muestra se escribe tambien en la cola local en disco (ver
-cola_local.py), y el envio por lotes se hace drenando esa cola (un trozo de
-MUESTRAS_POR_LOTE cada vez, al mismo ritmo de siempre, para no pasarse del
-limite de peticiones por minuto de la API) en vez de un buffer en memoria que
-se recorta si hay un corte largo."""
+cola_local.py), y el envio por lotes se hace drenando esa cola en vez de un
+buffer en memoria que se recorta si hay un corte largo. Si solo se mandara un
+trozo de MUESTRAS_POR_LOTE por ciclo de 60s, un corte de red dejaria una
+cola que ya no se vacia nunca mientras el examen sigue activo: entran 6
+muestras nuevas por minuto (una por ciclo) al mismo ritmo que se manda un
+trozo de 6, asi que el atasco se queda fijo en vez de reducirse. Por eso,
+cuando hay mas pendientes de lo normal, se mandan varios trozos seguidos
+(ver _drenar_varios_lotes_locales) hasta ponerse al dia, sin pasarse del
+limite de peticiones por minuto de la API."""
 
 from __future__ import annotations
 
@@ -40,6 +45,15 @@ from watchmen.captura import (
 from watchmen.config import INTERVALO_SEGUNDOS, MUESTRAS_POR_LOTE
 
 ESPERA_CICLO_FINALIZANDO = 15  # segundos: al vaciar la cola tras el fin del examen, no hace falta esperar el ciclo normal
+
+# La API limita a 5 peticiones/60s por sesion (ver /api/registro). En el
+# ciclo normal (chequeo cada ~60s) se puede rafagar hasta este numero de
+# trozos seguidos para ponerse al dia tras un corte, dejando margen. En
+# "finalizando" el chequeo es cada ESPERA_CICLO_FINALIZANDO (15s), asi que
+# ahi se manda como mucho 1 trozo por chequeo para no pasarse del limite
+# sumando varios chequeos dentro de la misma ventana de 60s.
+MAX_TROZOS_POR_RAFAGA = 4
+MAX_TROZOS_POR_RAFAGA_FINALIZANDO = 1
 
 
 def _coincide_palabra_clave(texto: str | None, palabras_clave: list[str]) -> bool:
@@ -108,7 +122,8 @@ class MonitorExamen:
                     if finalizando or ciclos_sin_enviar >= MUESTRAS_POR_LOTE:
                         ciclos_sin_enviar = 0
                         if self.permite_sin_conexion:
-                            vacia = self._drenar_un_lote_local()
+                            maximo = MAX_TROZOS_POR_RAFAGA_FINALIZANDO if finalizando else MAX_TROZOS_POR_RAFAGA
+                            vacia = self._drenar_varios_lotes_locales(maximo)
                             if finalizando and vacia:
                                 cola_local.limpiar_si_vacia()
                                 self.detener()
@@ -207,6 +222,19 @@ class MonitorExamen:
             self.detener()
             self.on_finalizado()
         return True
+
+    def _drenar_varios_lotes_locales(self, maximo: int) -> bool:
+        """Manda hasta `maximo` trozos seguidos de la cola local (en vez de
+        uno solo) para poder ponerse al dia de verdad tras un corte: un solo
+        trozo por chequeo nunca adelanta al ritmo de llegada de muestras
+        nuevas. Para en cuanto la cola queda vacia o en cuanto un envio
+        falla (seguimos sin red: no tiene sentido insistir ya mismo, se
+        reintenta en el siguiente chequeo)."""
+        for _ in range(maximo):
+            vacia = self._drenar_un_lote_local()
+            if vacia or not self._ultima_red_ok:
+                return vacia
+        return False
 
     def _drenar_un_lote_local(self) -> bool:
         """Intenta mandar el siguiente trozo (hasta MUESTRAS_POR_LOTE) de la
