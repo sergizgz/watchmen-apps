@@ -229,11 +229,42 @@ class MonitorExamen:
         trozo por chequeo nunca adelanta al ritmo de llegada de muestras
         nuevas. Para en cuanto la cola queda vacia o en cuanto un envio
         falla (seguimos sin red: no tiene sentido insistir ya mismo, se
-        reintenta en el siguiente chequeo)."""
+        reintenta en el siguiente chequeo).
+
+        El envio normal (sin backlog) no deja rastro en el log a proposito
+        (seria una linea cada ~60s sin aportar nada); solo se registra aqui
+        cuando hay algo que contar, para poder diagnosticar a distancia si
+        la cola esta realmente bajando o solo pareciendolo."""
+        pendientes_antes = len(cola_local.leer_pendientes())
+        if pendientes_antes == 0:
+            return True
+
+        trozos_enviados = 0
         for _ in range(maximo):
             vacia = self._drenar_un_lote_local()
-            if vacia or not self._ultima_red_ok:
-                return vacia
+            if vacia:
+                trozos_enviados += 1
+                logging.info(
+                    "Cola local vaciada: %d pendiente(s) al empezar, %d trozo(s) enviados",
+                    pendientes_antes,
+                    trozos_enviados,
+                )
+                return True
+            if not self._ultima_red_ok:
+                logging.info(
+                    "Envio fallido (sin red) tras %d trozo(s); quedan %d pendiente(s)",
+                    trozos_enviados,
+                    len(cola_local.leer_pendientes()),
+                )
+                return False
+            trozos_enviados += 1
+
+        logging.info(
+            "Rafaga de %d trozo(s) enviada; pasa de %d a %d pendiente(s)",
+            trozos_enviados,
+            pendientes_antes,
+            len(cola_local.leer_pendientes()),
+        )
         return False
 
     def _drenar_un_lote_local(self) -> bool:
