@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PALABRAS_CLAVE_FIJAS } from "@/lib/palabras-clave";
 import { LiveGrid, type SesionInicial } from "./live-grid";
+import { ExportarInformesButton } from "./exportar-informes-button";
 
 export default async function ExamenPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -69,6 +70,7 @@ export default async function ExamenPage({ params }: { params: Promise<{ id: str
             {examen.activo ? "Activo" : "Finalizado"}
           </p>
         </div>
+        <ExportarInformesButton examenId={examen.id} examenTitulo={examen.titulo} />
       </div>
 
       <LiveGrid examenId={examen.id} sesionesIniciales={sesionesIniciales} palabrasClave={palabrasClave} />

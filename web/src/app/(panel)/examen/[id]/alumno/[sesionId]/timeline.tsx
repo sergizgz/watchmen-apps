@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cargarImagenParaPdf, ConstructorInforme } from "@/lib/pdf-informe";
+import { ConstructorInforme, escribirInformeAlumno, formatearHora } from "@/lib/pdf-informe";
 import { GaleriaCapturas } from "../../../galeria-capturas";
 
 export type EntradaTimeline = {
@@ -12,17 +12,6 @@ export type EntradaTimeline = {
   alertas: string[];
 };
 
-function formatearHora(timestamp: string) {
-  return new Date(timestamp).toLocaleString("es-ES", {
-    timeZone: "Europe/Madrid",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-}
-
 async function exportarPdf(datos: {
   examenTitulo: string;
   nombreAlumno: string;
@@ -31,42 +20,8 @@ async function exportarPdf(datos: {
   alertasTotales: string[];
   entradas: EntradaTimeline[];
 }) {
-  // Las capturas se descargan todas antes de maquetar el PDF: addImage de
-  // jsPDF necesita el base64 ya en mano, no una URL remota.
-  const imagenes = await Promise.all(
-    datos.entradas.map((e) => (e.captura_url ? cargarImagenParaPdf(e.captura_url) : null)),
-  );
-
   const informe = new ConstructorInforme();
-  informe.titulo("Informe Watchmen");
-
-  informe.campo("Examen", datos.examenTitulo);
-  informe.campo("Alumno", datos.nombreAlumno);
-  informe.campo("Equipo", datos.hostname ?? "desconocido");
-  informe.espacio(2);
-
-  informe.subtitulo("Aplicaciones distintas detectadas");
-  informe.parrafo(datos.appsDistintas.join(", ") || "Ninguna registrada");
-  informe.espacio(4);
-
-  informe.subtitulo("Alertas (palabras clave detectadas)");
-  informe.parrafo(datos.alertasTotales.join(", ") || "Ninguna", {
-    color: datos.alertasTotales.length > 0 ? [178, 34, 34] : undefined,
-    negrita: datos.alertasTotales.length > 0,
-  });
-  informe.espacio(4);
-
-  informe.subtitulo("Linea de tiempo");
-  datos.entradas.forEach((entrada, indice) => {
-    informe.entradaTimeline({
-      hora: formatearHora(entrada.timestamp),
-      url: entrada.url_activa,
-      apps: entrada.apps_abiertas,
-      hayAlerta: entrada.alertas.length > 0,
-      imagen: imagenes[indice],
-    });
-  });
-
+  await escribirInformeAlumno(informe, datos);
   informe.piePagina(new Date().toLocaleString("es-ES"));
   informe.guardar(`watchmen-${datos.nombreAlumno.replace(/\s+/g, "_")}.pdf`);
 }

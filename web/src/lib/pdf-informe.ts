@@ -36,6 +36,17 @@ export async function cargarImagenParaPdf(url: string): Promise<ImagenCargada | 
   }
 }
 
+export function formatearHora(timestamp: string) {
+  return new Date(timestamp).toLocaleString("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 type Color = [number, number, number];
 
 const COLOR_TITULO: Color = [26, 26, 26];
@@ -178,6 +189,66 @@ export class ConstructorInforme {
   guardar(nombre: string) {
     this.doc.save(nombre);
   }
+}
+
+export type EntradaParaInforme = {
+  timestamp: string;
+  url_activa: string | null;
+  apps_abiertas: string[];
+  captura_url: string | null;
+  alertas: string[];
+};
+
+/** Escribe la seccion de un alumno (cabecera + apps + alertas + linea de
+ * tiempo con capturas) dentro de un ConstructorInforme ya existente, sin
+ * guardarlo: lo usa tanto el export individual (documento nuevo) como el
+ * export combinado del examen (una seccion por alumno en el mismo PDF). El
+ * llamador decide cuando hace falta una pagina nueva antes de llamar a esto. */
+export async function escribirInformeAlumno(
+  informe: ConstructorInforme,
+  datos: {
+    examenTitulo: string;
+    nombreAlumno: string;
+    hostname: string | null;
+    appsDistintas: string[];
+    alertasTotales: string[];
+    entradas: EntradaParaInforme[];
+  },
+) {
+  // Las capturas se descargan todas antes de maquetar el PDF: addImage de
+  // jsPDF necesita el base64 ya en mano, no una URL remota.
+  const imagenes = await Promise.all(
+    datos.entradas.map((e) => (e.captura_url ? cargarImagenParaPdf(e.captura_url) : null)),
+  );
+
+  informe.titulo("Informe Watchmen");
+
+  informe.campo("Examen", datos.examenTitulo);
+  informe.campo("Alumno", datos.nombreAlumno);
+  informe.campo("Equipo", datos.hostname ?? "desconocido");
+  informe.espacio(2);
+
+  informe.subtitulo("Aplicaciones distintas detectadas");
+  informe.parrafo(datos.appsDistintas.join(", ") || "Ninguna registrada");
+  informe.espacio(4);
+
+  informe.subtitulo("Alertas (palabras clave detectadas)");
+  informe.parrafo(datos.alertasTotales.join(", ") || "Ninguna", {
+    color: datos.alertasTotales.length > 0 ? COLOR_ALERTA : undefined,
+    negrita: datos.alertasTotales.length > 0,
+  });
+  informe.espacio(4);
+
+  informe.subtitulo("Linea de tiempo");
+  datos.entradas.forEach((entrada, indice) => {
+    informe.entradaTimeline({
+      hora: formatearHora(entrada.timestamp),
+      url: entrada.url_activa,
+      apps: entrada.apps_abiertas,
+      hayAlerta: entrada.alertas.length > 0,
+      imagen: imagenes[indice],
+    });
+  });
 }
 
 export { ANCHO_UTIL };
