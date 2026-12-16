@@ -30,9 +30,6 @@ INTERVALO_MINIMO_CAPTURA_PANTALLA = 60
 
 TEXTO_AVISO = (
     "Este examen esta supervisado. Mientras este programa se ejecute se "
-    "registrara, cada 10 segundos:\n\n"
-    "- La URL de la pagina activa en el navegador.\n"
-    "- La lista de aplicaciones y ventanas abiertas.\n"
-    "- Una captura de pantalla de todos tus monitores.\n\n"
+    "registrara toda la actividad que realice el alumno.\n\n"
     "Estos datos los vera unicamente el profesor de este examen."
 )
